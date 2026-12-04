@@ -52,6 +52,7 @@ summary{cursor:pointer;color:var(--dim)}
 .ov{position:absolute;left:0;right:0;padding:6px 10px;background:rgba(0,0,0,.55);font-size:15px;pointer-events:none;display:flex;gap:12px}
 #ovTop{top:0}#ovTop b{color:var(--red)}#ovWarn{top:34px;background:none;color:var(--amber);font-size:13px}
 #ovBot{bottom:0;justify-content:space-between;color:#ccc}#ovBot.soon{color:var(--amber)}
+#pk{position:absolute;inset:0;pointer-events:none;overflow:hidden}#pk span{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#000;background:#ffd23f;border:2px solid #000;border-radius:14px;padding:1px 7px;white-space:nowrap}#pk span.on{background:#fff;box-shadow:0 0 0 3px var(--amber)}
 #mk{position:absolute;inset:0;pointer-events:none;overflow:hidden}#mk span{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.7);white-space:nowrap}#mk span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:4px}#mk span.live{background:#ff3b30;color:#fff!important}
 #viewtabs{position:absolute;right:8px;top:40px;display:flex;gap:4px;pointer-events:auto}
 #viewtabs button{min-height:30px;padding:2px 8px;font-size:13px;background:rgba(30,30,30,.8)}
@@ -144,8 +145,10 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
       <tbody id="rows"></tbody>
     </table>
     <div class="rowbtns"><button id="bAdd">＋ 在目前時間加一顆</button><button id="bSort">依時間排序</button></div>
-    <details><summary>台上站位（人形的位置）</summary>
-      <p class="note">左右：從觀眾席看，負數＝左。離舞台中心：正數＝往觀眾席，負數＝往舞台後方。</p>
+    <details open><summary>台上站位（人形的位置）</summary>
+      <p class="note">最簡單的改法：右邊切到「站位（可拖）」，時間停在你要的地方，直接拖人形。0 秒改的是開頭站位；其他時間會記成一個「站位點」，人會在那個時間走到（前 3 秒開始走）。</p>
+      <div id="blkList"></div>
+      <p class="note">開頭站位（0 秒）。左右：從觀眾席看，負數＝左。離舞台中心：正數＝往觀眾席，負數＝往舞台後方。</p>
       <table><thead><tr><th>名字</th><th>左右(m)</th><th>離舞台中心(m)</th><th></th></tr></thead><tbody id="cast"></tbody></table>
       <div class="rowbtns"><button id="bCast">＋ 加一個人</button></div>
     </details>
@@ -155,8 +158,8 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
     <div id="pgmwrap">
       <canvas id="pgm"></canvas>
       <div class="ov" id="ovTop"></div><div class="ov" id="ovWarn"></div>
-      <div id="viewtabs"><button data-v="pgm" class="on">PGM</button><button data-v="top">俯視圖</button><button data-v="free">自由視角</button></div>
-      <div id="mk"></div><div class="ov" id="ovBot"><span id="ovNext"></span><span id="ovTime"></span></div>
+      <div id="viewtabs"><button data-v="pgm" class="on">PGM</button><button data-v="top">俯視圖</button><button data-v="stage">站位（可拖）</button><button data-v="free">自由視角</button></div>
+      <div id="mk"></div><div id="pk"></div><div class="ov" id="ovBot"><span id="ovNext"></span><span id="ovTime"></span></div>
     </div>
     <canvas id="multi" height="90"></canvas>
   </section>
@@ -231,27 +234,44 @@ const fmt = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const shotsT = () => song.shots.map((s,i) => ({...s, i, start: sec(s.t)})).sort((a,b) => a.start - b.start)
   .map((s,k,arr) => ({...s, end: k+1 < arr.length ? arr[k+1].start : song.duration}));
 
+// ── 站位隨時間：song.blocking = [{t, pos:{名字:{x,d}}}]，人在時間點「抵達」，抵達前 WALK 秒才開始走 ──
+const WALK = 3; let BL = [];
+function castAt(t) {
+  return song.cast.map(p => {
+    let a = {t: 0, x: p.x, d: p.d};
+    for (const b of BL) {
+      const q = b.pos[p.name]; if (!q) continue;
+      if (t >= b.t) { a = {t: b.t, x: q.x, d: q.d}; continue; }
+      const st = Math.max(a.t, b.t - Math.min(WALK, b.t - a.t));
+      if (t <= st) break;
+      const u = (t - st) / (b.t - st); return {name: p.name, x: a.x + (q.x - a.x) * u, d: a.d + (q.d - a.d) * u};
+    }
+    return {name: p.name, x: a.x, d: a.d};
+  });
+}
 // ── 鏡頭幾何（同 previs.py）──
-function targetOf(who, size) {
+function targetOf(who, size, t = 0) {
   if (who === '全台') return {t: new THREE.Vector3(0, 8.5, STAGE_Z + 2.4), w: size === '中' ? 10 : WIDE[size]};
-  const c = song.cast.find(p => p.name === who);
+  const cs = castAt(t), c = cs.find(p => p.name === who);
   if (!c) {
-    const xs = song.cast.map(p => p.x), ys = song.cast.map(p => STAGE_Y - p.d), n = Math.max(1, song.cast.length);
+    const xs = cs.map(p => p.x), ys = cs.map(p => STAGE_Y - p.d), n = Math.max(1, cs.length);
     return {t: new THREE.Vector3(xs.reduce((a,b)=>a+b,0)/n, ys.reduce((a,b)=>a+b,0)/n, STAGE_Z + 1.1), w: WIDE[size]};
   }
   const [h, z] = SINGLE[size];
   return {t: new THREE.Vector3(c.x, STAGE_Y - c.d, STAGE_Z + z), w: h * 16 / 9};
 }
-function solve(s) {  // 回傳 {p0,p1,f0,f1,tgt,warn,dist}
+function solve(s) {  // 回傳 {p0,p1,f0,f1,tgt,warn,dist}；機位照這顆開始時的站位算
   const C = CAMS[s.cam]; if (!C) return null;
-  const {t: tgt, w} = targetOf(s.who, s.size);
+  const {t: tgt, w} = targetOf(s.who, s.size, s.start + 0.01);
   let p = new THREE.Vector3(...C.p), [lo, hi] = C.lens, warn = '';
   let dist = tgt.distanceTo(p), need = C.sw * dist / w;
   if (C.mobile && (need > hi || need < lo)) {
     const want = Math.max(3, Math.min((need > hi ? hi : lo) * w / C.sw, dist + 4));
     const dz = tgt.z - p.z, hNew = Math.sqrt(Math.max(want*want - dz*dz, 0.01));
     const dir = new THREE.Vector3(tgt.x - p.x, tgt.y - p.y, 0).normalize();
-    p = new THREE.Vector3(tgt.x - dir.x * hNew, tgt.y - dir.y * hNew, p.z);
+    const home = p.clone(); p = new THREE.Vector3(tgt.x - dir.x * hNew, tgt.y - dir.y * hNew, p.z);
+    const mv = p.clone().sub(home); if (mv.length() > 4) p = home.clone().addScaledVector(mv.normalize(), 4);  // 最多離原位 4 m
+    p.x = Math.max(-10.2, Math.min(10.2, p.x));                                                                     // 不能走進側牆
     dist = tgt.distanceTo(p); need = C.sw * dist / w; warn = `攝影師要移到離目標約 ${dist.toFixed(0)} m`;
   }
   if (need > hi * 1.02) warn += `${warn?'；':''}要 ${need.toFixed(0)}mm，超過 ${hi}mm 上限（會比寫的鬆）`;
@@ -276,6 +296,7 @@ const spot = new THREE.SpotLight(0xfff2dd, 900, 60, 0.6, 0.5); spot.position.cop
 const cam = new THREE.PerspectiveCamera(30, ASPECT, 0.1, 300);
 const camM = new THREE.PerspectiveCamera(30, ASPECT, 0.1, 300);
 const top = new THREE.OrthographicCamera(-42.7, 42.7, 24, -24, 0.1, 30); top.position.copy(V(0, -9, 9.5)); top.up.set(0,0,-1); top.lookAt(V(0, -9, 0));  // 放在天花板下面往下看 top.layers.enable(1);
+const stg = new THREE.OrthographicCamera(-10.5, 10.5, 5.9, -5.9, 0.1, 12); stg.position.copy(V(0, 6.3, 7)); stg.up.set(0,0,-1); stg.lookAt(V(0, 6.3, 0));  // 只看舞台，拖人形改站位
 const free = new THREE.PerspectiveCamera(50, ASPECT, 0.1, 300); free.position.copy(V(-18, -30, 14)); free.layers.enable(1);
 const orbit = new OrbitControls(free, pgm); orbit.target.copy(V(0, 0, 1)); orbit.enabled = false; orbit.update();
 let view = 'pgm';
@@ -303,7 +324,11 @@ function buildCast() {
 
 // ── 每一刻的鏡頭狀態 ──
 let ST = [];  // 已排序＋算好的鏡頭
-function recompute() { ST = shotsT().map(s => ({...s, g: solve(s)})); }
+function recompute() {
+  BL = (song.blocking || []).map(b => ({t: sec(b.t), pos: b.pos})).sort((a, b) => a.t - b.t);
+  ST = shotsT().map(s => ({...s, g: solve(s)}));
+}
+function placeCast(t) { const cs = castAt(t); people.children.forEach((g, i) => { const c = cs[i]; if (c) g.position.copy(V(c.x, STAGE_Y - c.d, STAGE_Z)); }); }
 function at(t) {
   let k = -1; for (let i = 0; i < ST.length; i++) if (ST[i].start <= t + 1e-6) k = i;
   return k;
@@ -311,7 +336,8 @@ function at(t) {
 function pose(s, t, c) {
   const g = s.g, u = Math.min(1, Math.max(0, (t - s.start) / Math.max(0.01, s.end - s.start)));
   const p = g.p0.clone().lerp(g.p1, u), f = g.f0 + (g.f1 - g.f0) * u, C = CAMS[s.cam];
-  c.position.copy(V(p.x, p.y, p.z)); c.up.set(0,1,0); c.lookAt(V(g.tgt.x, g.tgt.y, g.tgt.z));
+  const tg = s.who === '全台' ? g.tgt : targetOf(s.who, s.size, t).t;  // 人走動時鏡頭跟著搖
+  c.position.copy(V(p.x, p.y, p.z)); c.up.set(0,1,0); c.lookAt(V(tg.x, tg.y, tg.z));
   const hf = 2 * Math.atan(C.sw / 2 / f); c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hf / 2) / ASPECT)); c.updateProjectionMatrix();
   return {p, f};
 }
@@ -365,17 +391,19 @@ function loop() {
   if (!song) return;
   let t = now(); if (playing && t >= song.duration) { play(false); seek(song.duration); t = tNow; }
   if (!playing) tNow = t;
-  const k = at(t), s = ST[k], nx = ST[k + 1];
+  const k = at(t), s = ST[k], nx = ST[k + 1]; placeCast(t);
   // 主畫面
   const w = pgm.clientWidth, h = pgm.clientHeight;
   if (pgm.width !== Math.floor(w * R1.getPixelRatio()) || pgm.height !== Math.floor(h * R1.getPixelRatio())) R1.setSize(w, h, false);
   if (view === 'pgm' && s?.g) { pose(s, t, cam); R1.render(scene, cam); }
   else if (view === 'top') { R1.render(scene, top); drawMarks(t, top, s); }
+  else if (view === 'stage') { R1.render(scene, stg); drawPeople(t); if ($('#mk').childElementCount) $('#mk').innerHTML = ''; }
+  if (view !== 'stage' && $('#pk').childElementCount) $('#pk').innerHTML = '';
   else { orbit.update(); R1.render(scene, free); drawMarks(t, free, s); }
   if (view === 'pgm' && $('#mk').childElementCount) $('#mk').innerHTML = '';
   // 疊字
   $('#ovTop').innerHTML = s ? `<b>鏡${k + 1}</b> ${esc(s.cam)}　${esc(s.size)}・${esc(s.who)}${s.move === '固定' ? '' : '・' + esc(s.move)}　${s.g ? Math.round(s.g.f0) + 'mm' : ''}` : '';
-  $('#ovWarn').textContent = s?.g?.warn ? '！' + s.g.warn : '';
+  $('#ovWarn').textContent = view === 'stage' ? (t < 0.3 ? '拖人形＝改「開頭站位」' : `拖人形＝在 ${fmt(t)} 記一個站位點（人會在這個時間走到）`) : s?.g?.warn ? '！' + s.g.warn : '';
   $('#ovNext').textContent = nx ? `下一顆 ${nx.cam} ${nx.size}・${nx.who}　${(nx.start - t).toFixed(1)}` : '最後一顆';
   $('#ovBot').classList.toggle('soon', !!nx && nx.start - t <= 3);
   $('#ovTime').textContent = fmt(t); $('#clock').textContent = fmt(t) + ' / ' + fmt(song.duration);
@@ -448,6 +476,7 @@ function render() {
   $('#cast').innerHTML = song.cast.map((p, i) => `<tr data-c="${i}"><td><input data-k="name" value="${esc(p.name)}"></td>
     <td><input data-k="x" type="number" step="0.1" value="${p.x}"></td><td><input data-k="d" type="number" step="0.1" value="${p.d}"></td>
     <td><button class="x" data-cdel="${i}" aria-label="刪除 ${esc(p.name)}">✕</button></td></tr>`).join('');
+  $('#blkList').innerHTML = (song.blocking || []).length ? (song.blocking || []).map((b, i) => `<div class="rowbtns" style="margin:4px 0;align-items:center"><button data-bgo="${i}">▶ ${fmt(sec(b.t))}</button><span class="note" style="margin:0;flex:1">${esc(Object.keys(b.pos).join('、'))} 走位</span><button class="x" data-bdel="${i}" aria-label="刪除這個站位點">✕</button></div>`).join('') : '<p class="note">還沒有站位點。</p>';
   $('#camInfo').innerHTML = Object.entries(CAMS).map(([n, C]) => `<div><b style="color:${C.color}">${n}</b>　${esc(C.desc)}｜左右 ${C.p[0]} m、離舞台中心 ${(STAGE_Y - C.p[1]).toFixed(1)} m、離地 ${C.p[2]} m</div>`).join('');
   drawTimeline(); lastK = -2; opK = -9; saveDraft();
 }
@@ -558,6 +587,11 @@ $('#cast').addEventListener('change', e => {
   render();
 });
 $('#cast').addEventListener('click', e => { const d = e.target.dataset.cdel; if (d !== undefined) { snap(); song.cast.splice(+d, 1); render(); } });
+$('#blkList').addEventListener('click', e => {
+  const g = e.target.closest('[data-bgo]'), d = e.target.closest('[data-bdel]');
+  if (g) seek(sec(song.blocking[+g.dataset.bgo].t) + 0.01);
+  if (d) { snap(); song.blocking.splice(+d.dataset.bdel, 1); render(); }
+});
 $('#bCast').onclick = () => { snap(); song.cast.push({name: '人' + (song.cast.length + 1), x: 0, d: 0}); render(); };
 $('#bAdd').onclick = () => {
   snap(); const t = now(), prev = ST[at(t)];
@@ -584,6 +618,36 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selShot && song.shots.includes(selShot)) { e.preventDefault(); snap(); song.shots.splice(song.shots.indexOf(selShot), 1); selShot = null; render(); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(now() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1)); }
 });
+// 站位畫面：拖人形 → 在目前時間記站位點（0 秒＝開頭站位）
+const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -STAGE_Z);
+function stagePt(e) {
+  const r = pgm.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), stg);
+  const v = new THREE.Vector3(); return ray.ray.intersectPlane(floor, v) ? {x: v.x, d: STAGE_Y + v.z} : null;
+}
+let pdrag = null;
+function drawPeople(t) {  // 站位畫面：每個人一個名字圓點，可以拖
+  const box = $('#pk'), W = pgm.clientWidth, H = pgm.clientHeight, cs = castAt(t);
+  if (box.childElementCount !== cs.length) box.innerHTML = cs.map(c => `<span>${esc(c.name)}</span>`).join('');
+  cs.forEach((c, i) => { const v = V(c.x, STAGE_Y - c.d, STAGE_Z).project(stg), el = box.children[i];
+    el.style.left = ((v.x + 1) / 2 * W) + 'px'; el.style.top = ((1 - v.y) / 2 * H) + 'px'; el.textContent = c.name; el.classList.toggle('on', c.name === pdrag); });
+}
+pgm.addEventListener('pointerdown', e => {
+  if (view !== 'stage') return; const q = stagePt(e); if (!q) return;
+  let best = null, bd = 1.0; for (const c of castAt(now())) { const dd = Math.hypot(c.x - q.x, c.d - q.d); if (dd < bd) { bd = dd; best = c.name; } }
+  if (!best) return; e.preventDefault(); if (playing) play(false); snap(); pdrag = best; pgm.setPointerCapture(e.pointerId);
+});
+pgm.addEventListener('pointermove', e => { if (!pdrag) return; const q = stagePt(e); if (q) setPos(pdrag, q.x, q.d); });
+pgm.addEventListener('pointerup', () => { if (pdrag) { pdrag = null; render(); } });
+function setPos(name, x, d) {
+  const t = now(); x = Math.round(x * 10) / 10; d = Math.round(d * 10) / 10;
+  if (t < 0.3) { const c = song.cast.find(p => p.name === name); if (c) { c.x = x; c.d = d; } }
+  else {
+    song.blocking ||= []; let b = song.blocking.find(b => Math.abs(sec(b.t) - t) < 0.3);
+    if (!b) { b = {t: tStr(t), pos: {}}; song.blocking.push(b); song.blocking.sort((a, c) => sec(a.t) - sec(c.t)); }
+    b.pos[name] = {x, d};
+  }
+  recompute();
+}
 document.querySelectorAll('#viewtabs button').forEach(b => b.onclick = () => {
   view = b.dataset.v; orbit.enabled = view === 'free';
   document.querySelectorAll('#viewtabs button').forEach(x => x.classList.toggle('on', x === b));
