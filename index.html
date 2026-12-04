@@ -126,7 +126,7 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
 </header>
 <main>
   <section id="ref">
-    <div id="refwrap"><video id="aud" preload="auto" playsinline></video><div id="refnone">這首還沒有綁彩排影片或音樂。<br>按上面「換音樂／影片」選檔案（只在你這台電腦有效），<br>或把檔案交給 Danny 綁進曲庫。</div></div>
+    <div id="refwrap"><video id="aud" preload="auto" playsinline></video><div id="refnone">正在載入…</div></div>
     <div id="refbar"><span>彩排／參考畫面</span><span id="refInfo"></span></div>
   </section>
   <section id="left" aria-label="鏡頭表">
@@ -698,15 +698,15 @@ document.addEventListener('paste', e => {  // 直接貼上鏡頭表文字
 
 // ── 音樂 ──
 // 曲庫裡綁好的彩排影片／音樂（song.media）。Claude 網頁上用資產網址；GitHub 加密版抓 .enc 解密
-const MEDIA_BLOBS = {'media/wedding.mp4': '/_blob/b164721bbf935eee5025eae1c99d6e52'};
+const MEDIA_BLOBS = {'media/wedding.mp4': '/_blob/f1445f0ab4a801541e174c133010d94f'};
 let mediaFor = null;
 function showRef() { $('#refnone').style.display = hasAudio && aud.videoWidth ? 'none' : ''; }
 aud.addEventListener('loadedmetadata', showRef);
 function clearMedia(msg) { play(false); hasAudio = false; aud.removeAttribute('src'); aud.load(); peaks = null; showRef(); $('#audioName').textContent = msg; drawTimeline(); }
 async function loadMedia() {
   const m = song.media || null; if (m === mediaFor) return; mediaFor = m;
-  if (!m) return clearMedia('這首沒有綁音樂（也可以不放音樂直接播）');
-  clearMedia('正在載入彩排影片…');
+  if (!m) { $('#refnone').innerHTML = '這首還沒有綁彩排影片或音樂。<br>按上面「換音樂／影片」選檔案（只在你這台電腦有效），<br>或把檔案交給 Danny 綁進曲庫。'; return clearMedia('這首沒有綁音樂（也可以不放音樂直接播）'); }
+  clearMedia('正在載入彩排影片…'); $('#refnone').textContent = '正在載入彩排影片（含音樂），請稍等幾秒…';
   let buf;
   try {
     if (PW) buf = await decryptBuf(await fetchProgress(m + '.enc', (a, b) => { if (b && mediaFor === m) $('#audioName').textContent = `正在載入彩排影片… ${Math.round(a / b * 100)}%`; }), PW);
@@ -714,7 +714,8 @@ async function loadMedia() {
   } catch (e) { if (mediaFor === m) $('#audioName').textContent = '彩排影片載入失敗，請重新整理'; return; }
   if (mediaFor !== m) return;
   const blob = new Blob([buf], {type: /\.mp4$/.test(m) ? 'video/mp4' : 'audio/mp4'});
-  aud.src = URL.createObjectURL(blob); hasAudio = true; $('#audioName').textContent = '音樂：已綁定彩排錄影'; seek(tNow);
+  const tCur = now(); aud.src = URL.createObjectURL(blob); hasAudio = true; $('#audioName').textContent = '音樂：已綁定彩排錄影'; seek(tCur);
+  if (playing) aud.play().catch(() => toast('瀏覽器擋住播放，請按暫停再播放'));  // 載完前就按了播放：接上聲音
   loadPeaks(blob);
 }
 $('#bAudio').onclick = () => $('#fAudio').click();
