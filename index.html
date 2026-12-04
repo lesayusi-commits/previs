@@ -10,7 +10,7 @@
    IDEA: 一張導播的鏡頭表＋一台預覽監看（PGM）＋多畫面監看
    PICTURE: 3D 美河堂的即時 PGM 畫面，紅色 tally 表示正在上
    COLOUR/TYPE: 深灰控台底、tally 紅、standby 琥珀；系統黑體
-   LAYOUT: 左鏡頭表、右 PGM＋多畫面＋時間軸；窄螢幕上下疊 */
+   LAYOUT: 左彩排畫面、右 PGM＋多畫面（左右對照）；鏡頭表收在左邊抽屜；底部時間軸；窄螢幕上下疊 */
 :root{color-scheme:dark;--bg:#15171a;--panel:#1d2024;--line:#2c3036;--ink:#e8e9eb;--dim:#9aa0a8;--red:#ff3b30;--amber:#ffb020;--green:#3ddc84}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;display:flex;flex-direction:column;height:100vh}
@@ -21,8 +21,15 @@ button{cursor:pointer}button:hover{border-color:#6b7380}button.on{background:var
 :focus-visible{outline:2px solid var(--amber);outline-offset:1px}
 input[type=number]{width:76px}
 .grow{flex:1}
-main{display:grid;grid-template-columns:minmax(520px,1fr) minmax(0,1.25fr);gap:0;flex:1;min-height:0}
-#left{overflow:auto;border-right:1px solid var(--line);padding:10px 12px;scrollbar-gutter:stable}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;flex:1;min-height:0;position:relative}
+#ref{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--line)}
+#refwrap{position:relative;background:#000;aspect-ratio:16/9;width:min(100%,calc((100vh - 400px) * 16 / 9));margin:0 auto}
+#aud{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#refnone{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px;text-align:center;padding:20px}
+#refbar{padding:6px 10px;color:var(--dim);font-size:13px;display:flex;gap:10px;flex-wrap:wrap}#refbar b{color:var(--ink)}
+#left{position:absolute;left:0;top:0;bottom:0;width:min(640px,100%);z-index:6;background:var(--bg);border-right:1px solid var(--line);box-shadow:8px 0 24px rgba(0,0,0,.5);overflow:auto;padding:10px 12px;scrollbar-gutter:stable;transform:translateX(-102%);transition:transform .18s;visibility:hidden}
+#left.open{transform:none;visibility:visible}
+.dhd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.dhd b{font-size:16px}#bDrawer.on{background:#3a3f46;color:#fff}
 #right{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}  /* 捲軸固定佔位：避免捲軸出現→寬度變→多畫面高度變→捲軸消失的來回抖動 */
 .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;color:var(--dim);font-size:14px}
 .meta label{display:flex;gap:6px;align-items:center}
@@ -96,7 +103,7 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
 #opMsg{position:relative;font-size:clamp(18px,3vh,30px);text-shadow:0 1px 4px #000}
 #op.air #opBar{background:#6a0000}#op.air #opFill{background:var(--red)}#op.stby #opFill{background:#a86f00}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:8px;display:none;z-index:10}
-@media(max-width:1100px){body{height:auto}main{grid-template-columns:1fr}#right{order:-1}#left{border-right:0}#pgmwrap{width:100%}}
+@media(max-width:1100px){body{height:auto}main{grid-template-columns:1fr}#ref{border-right:0}#pgmwrap,#refwrap{width:100%}#left{position:fixed;top:0;z-index:8}}
 </style>
 </head>
 <body>
@@ -107,15 +114,22 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
   <button id="bNew">新的一首</button>
   <button id="bOpen">開啟檔案</button>
   <button id="bSave">存檔</button>
-  <button id="bUndo">復原</button>
+  <button id="bUndo" title="⌘Z">↶ 復原</button>
+  <button id="bRedo" title="⇧⌘Z">↷ 重做</button>
+  <button id="bDrawer">☰ 鏡頭表</button>
   <span class="grow"></span>
-  <button id="bAudio">載入音樂</button>
+  <button id="bAudio">換音樂／影片</button>
   <button id="bOp">攝影師模式</button>
   <input type="file" id="fAudio" accept="audio/*,video/*" hidden>
   <input type="file" id="fOpen" accept=".json,.csv,.txt" hidden>
 </header>
 <main>
-  <section id="left">
+  <section id="ref">
+    <div id="refwrap"><video id="aud" preload="auto" playsinline></video><div id="refnone">這首還沒有綁彩排影片或音樂。<br>按上面「換音樂／影片」選檔案（只在你這台電腦有效），<br>或把檔案交給 Danny 綁進曲庫。</div></div>
+    <div id="refbar"><span>彩排／參考畫面</span><span id="refInfo"></span></div>
+  </section>
+  <section id="left" aria-label="鏡頭表">
+    <div class="dhd"><b>鏡頭表</b><span class="grow"></span><button id="bDrawerX">收起 ✕</button></div>
     <div class="meta">
       <label>歌名 <input id="mTitle" style="width:180px"></label>
       <label>時間 <select id="mUnit"><option value="sec">秒</option><option value="bar">小節.拍</option></select></label>
@@ -169,7 +183,6 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
 </div>
 <dialog id="dlg"><p id="dlgMsg"></p><textarea id="dlgText"></textarea><div class="rowbtns"><button id="dlgOk">確定</button><button id="dlgCopy">複製</button><button id="dlgClose">關閉</button></div></dialog>
 <div id="toast"></div>
-<audio id="aud" preload="auto"></audio>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -197,11 +210,13 @@ const V = (x,y,z) => new THREE.Vector3(x, z, -y);              // Blender → th
 const toast = m => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',2600); };
 
 // ── 資料 ──
-let library = [], song = null, hist = [];
+let library = [], song = null, hist = [], fut = [], LIBVER = '';
 const blank = () => ({id:'s'+Date.now(), title:'新的一首', unit:'sec', bpm:0, beatsPerBar:4, duration:120, audioOffset:0, note:'',
   cast:[{name:'主領',x:0,d:1.5}], shots:[{t:'0',cam:'FR7',size:'大全',who:'全台',move:'固定',note:''}]});
-const snap = () => { hist.push(JSON.stringify(song)); if (hist.length > 60) hist.shift(); };
-const saveDraft = () => { try { localStorage.setItem('meihe-draft', JSON.stringify(song)); } catch(e){} };
+const snap = () => { hist.push(JSON.stringify(song)); if (hist.length > 100) hist.shift(); fut = []; };
+function undo() { if (!hist.length) return toast('沒有可以復原的'); fut.push(JSON.stringify(song)); song = JSON.parse(hist.pop()); selShot = null; render(); toast('已復原'); }
+function redo() { if (!fut.length) return toast('沒有可以重做的'); hist.push(JSON.stringify(song)); song = JSON.parse(fut.pop()); selShot = null; render(); toast('已重做'); }
+const saveDraft = () => { try { localStorage.setItem('meihe-draft', JSON.stringify(song)); localStorage.setItem('meihe-draft-ver', LIBVER); } catch(e){} };
 
 function sec(s) {  // 開始欄 → 秒
   const v = String(s).trim();
@@ -367,7 +382,7 @@ function loop() {
   const px = t * pps; $('#ph').style.left = px + 'px';
   const wr = $('#tlwrap');
   if (playing && (px < wr.scrollLeft + 20 || px > wr.scrollLeft + wr.clientWidth - 60)) wr.scrollLeft = px - wr.clientWidth * 0.25;
-  if (k !== lastK) { lastK = k; markRows(k); markCambar(k); }
+  if (k !== lastK) { lastK = k; markRows(k); markCambar(k); $('#refInfo').textContent = s ? `目前 鏡${k + 1} ${s.cam} ${shotDesc(s)}${s.note ? '　' + s.note : ''}` : ''; }
   if (opCam) opRender(t);
   if (frame++ % 4 === 0) { drawMulti(t, k); drawOverview(t); }
 }
@@ -550,13 +565,20 @@ $('#bAdd').onclick = () => {
   song.shots.push({t: tv, cam: prev?.cam === 'CAM1' ? 'CAM2' : 'CAM1', size: '中', who: song.cast[0]?.name || '全台', move: '固定', note: ''}); render();
 };
 $('#bSort').onclick = () => { snap(); song.shots.sort((a, b) => sec(a.t) - sec(b.t)); render(); };
-$('#bUndo').onclick = () => { if (!hist.length) return toast('沒有可以復原的'); song = JSON.parse(hist.pop()); render(); };
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+const drawer = on => { $('#left').classList.toggle('open', on); $('#bDrawer').classList.toggle('on', on); };
+$('#bDrawer').onclick = () => drawer(!$('#left').classList.contains('open'));
+$('#bDrawerX').onclick = () => drawer(false);
 for (const [id, k, num] of [['#mTitle','title'],['#mUnit','unit'],['#mBpm','bpm',1],['#mBpb','beatsPerBar',1],['#mDur','duration',1],['#mOff','audioOffset',1]])
   $(id).addEventListener('change', e => { snap(); song[k] = num ? +e.target.value || 0 : e.target.value; if (k === 'duration' && song[k] < 5) song[k] = 5; render(); });
 $('#bPlay').onclick = () => play(!playing);
 $('#bBack').onclick = () => { seek(0); $('#tlwrap').scrollLeft = 0; };
 document.addEventListener('keydown', e => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('#dlg').open) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('#dlg').open) return;
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') { drawer(false); return; }
   if (e.code === 'Space') { e.preventDefault(); play(!playing); }
   else if (/^[1-9]$/.test(e.key) && +e.key <= CAMN.length) { e.preventDefault(); cut(+e.key - 1); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selShot && song.shots.includes(selShot)) { e.preventDefault(); snap(); song.shots.splice(song.shots.indexOf(selShot), 1); selShot = null; render(); }
@@ -568,7 +590,7 @@ document.querySelectorAll('#viewtabs button').forEach(b => b.onclick = () => {
 });
 
 // ── 曲庫、開檔、存檔 ──
-function useSong(s) { play(false); song = JSON.parse(JSON.stringify(s)); hist = []; seek(0); render(); }
+function useSong(s) { play(false); song = JSON.parse(JSON.stringify(s)); hist = []; fut = []; selShot = null; seek(0); render(); loadMedia(); }
 function fillLib(sel) {
   $('#song').innerHTML = library.map((s, i) => `<option value="${i}">${esc(s.title)}</option>`).join('') + (sel === 'draft' ? '<option value="draft" selected>（我的草稿）</option>' : '');
 }
@@ -611,11 +633,31 @@ document.addEventListener('paste', e => {  // 直接貼上鏡頭表文字
 });
 
 // ── 音樂 ──
+// 曲庫裡綁好的彩排影片／音樂（song.media）。Claude 網頁上用資產網址；GitHub 加密版抓 .enc 解密
+const MEDIA_BLOBS = {'media/wedding.mp4': '/_blob/b164721bbf935eee5025eae1c99d6e52'};
+let mediaFor = null;
+function showRef() { $('#refnone').style.display = hasAudio && aud.videoWidth ? 'none' : ''; }
+aud.addEventListener('loadedmetadata', showRef);
+function clearMedia(msg) { play(false); hasAudio = false; aud.removeAttribute('src'); aud.load(); peaks = null; showRef(); $('#audioName').textContent = msg; drawTimeline(); }
+async function loadMedia() {
+  const m = song.media || null; if (m === mediaFor) return; mediaFor = m;
+  if (!m) return clearMedia('這首沒有綁音樂（也可以不放音樂直接播）');
+  clearMedia('正在載入彩排影片…');
+  let buf;
+  try {
+    if (PW) buf = await decryptBuf(await fetchProgress(m + '.enc', (a, b) => { if (b && mediaFor === m) $('#audioName').textContent = `正在載入彩排影片… ${Math.round(a / b * 100)}%`; }), PW);
+    else { let r = await fetch(m).catch(() => null); if ((!r || !r.ok) && MEDIA_BLOBS[m]) r = await fetch(MEDIA_BLOBS[m]); if (!r || !r.ok) throw Error(); buf = await r.arrayBuffer(); }
+  } catch (e) { if (mediaFor === m) $('#audioName').textContent = '彩排影片載入失敗，請重新整理'; return; }
+  if (mediaFor !== m) return;
+  const blob = new Blob([buf], {type: /\.mp4$/.test(m) ? 'video/mp4' : 'audio/mp4'});
+  aud.src = URL.createObjectURL(blob); hasAudio = true; $('#audioName').textContent = '音樂：已綁定彩排錄影'; seek(tNow);
+  loadPeaks(blob);
+}
 $('#bAudio').onclick = () => $('#fAudio').click();
 $('#fAudio').onchange = e => {
-  const f = e.target.files[0]; if (!f) return; play(false);
-  aud.src = URL.createObjectURL(f); hasAudio = true; $('#audioName').textContent = '音樂：' + f.name; seek(tNow);
-  peaks = null; drawTimeline(); loadPeaks(f);
+  const f = e.target.files[0]; if (!f) return; play(false); mediaFor = 'local:' + f.name;
+  aud.src = URL.createObjectURL(f); hasAudio = true; $('#audioName').textContent = '音樂：' + f.name + '（只在這台電腦）'; seek(tNow);
+  peaks = null; drawTimeline(); loadPeaks(f); e.target.value = '';
 };
 async function loadPeaks(f) {  // 解碼成低取樣率單聲道，算每 1/50 秒的峰值畫波形
   try {
@@ -705,8 +747,10 @@ async function boot() {
   } else {
     try { library = await (await fetch('library.json')).json(); } catch (e) { library = []; }
   }
+  LIBVER = String(JSON.stringify(library).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7));
   let draft = null; try { draft = JSON.parse(localStorage.getItem('meihe-draft')); } catch (e) {}
-  buildCambar(); fillLib(draft ? 'draft' : 0); song = draft || library[0] || blank(); render();
+  try { if (draft && localStorage.getItem('meihe-draft-ver') !== LIBVER && library.some(x => x.id === draft.id)) { draft = null; setTimeout(() => toast('曲庫更新了，已載入最新版本'), 800); } } catch (e) {}
+  buildCambar(); fillLib(draft ? 'draft' : 0); song = draft || library[0] || blank(); render(); loadMedia();
   const loader = new GLTFLoader(), msg = $('#load');
   // 3D 檔：一般網站跟網頁放同一個資料夾（meihe.glb）；放在 Claude 上時改用 Claude 資產
   const GLBS = ['meihe.glb', '/_blob/e69a86334de648b7f0f60874534467dc'];
