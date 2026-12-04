@@ -398,8 +398,8 @@ function loop() {
   if (view === 'pgm' && s?.g) { pose(s, t, cam); R1.render(scene, cam); }
   else if (view === 'top') { R1.render(scene, top); drawMarks(t, top, s); }
   else if (view === 'stage') { R1.render(scene, stg); drawPeople(t); if ($('#mk').childElementCount) $('#mk').innerHTML = ''; }
+  else if (view === 'free') { orbit.update(); R1.render(scene, free); drawMarks(t, free, s); }
   if (view !== 'stage' && $('#pk').childElementCount) $('#pk').innerHTML = '';
-  else { orbit.update(); R1.render(scene, free); drawMarks(t, free, s); }
   if (view === 'pgm' && $('#mk').childElementCount) $('#mk').innerHTML = '';
   // 疊字
   $('#ovTop').innerHTML = s ? `<b>鏡${k + 1}</b> ${esc(s.cam)}　${esc(s.size)}・${esc(s.who)}${s.move === '固定' ? '' : '・' + esc(s.move)}　${s.g ? Math.round(s.g.f0) + 'mm' : ''}` : '';
