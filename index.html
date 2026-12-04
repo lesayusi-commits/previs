@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>美河主堂 鏡頭預演</title>
+<style>
+/* VOICE: 導播室，安靜、專注、資訊密
+   IDEA: 一張導播的鏡頭表＋一台預覽監看（PGM）＋多畫面監看
+   PICTURE: 3D 美河堂的即時 PGM 畫面，紅色 tally 表示正在上
+   COLOUR/TYPE: 深灰控台底、tally 紅、standby 琥珀；系統黑體
+   LAYOUT: 左鏡頭表、右 PGM＋多畫面＋時間軸；窄螢幕上下疊 */
+:root{color-scheme:dark;--bg:#15171a;--panel:#1d2024;--line:#2c3036;--ink:#e8e9eb;--dim:#9aa0a8;--red:#ff3b30;--amber:#ffb020;--green:#3ddc84}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;display:flex;flex-direction:column;height:100vh}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:18px;margin:0 12px 0 0;white-space:nowrap}
+button,select,input{font:inherit;font-size:15px;color:var(--ink);background:#262a30;border:1px solid #3a3f46;border-radius:6px;min-height:36px;padding:4px 10px}
+button{cursor:pointer}button:hover{border-color:#6b7380}button.on{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+input[type=number]{width:76px}
+.grow{flex:1}
+main{display:grid;grid-template-columns:minmax(520px,1fr) minmax(0,1.25fr);gap:0;flex:1;min-height:0}
+#left{overflow:auto;border-right:1px solid var(--line);padding:10px 12px;scrollbar-gutter:stable}
+#right{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}  /* 捲軸固定佔位：避免捲軸出現→寬度變→多畫面高度變→捲軸消失的來回抖動 */
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;color:var(--dim);font-size:14px}
+.meta label{display:flex;gap:6px;align-items:center}
+.note{color:var(--dim);font-size:13px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;color:var(--dim);font-weight:500;text-align:left;padding:4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td input,td select{width:100%;min-height:32px;padding:2px 4px;font-size:14px}
+td select{min-width:62px}td:nth-child(7){min-width:120px}
+td.n{color:var(--dim);font-size:12px;padding-top:9px;width:28px}
+td.t input{width:64px}
+tr.cur td{background:rgba(255,59,48,.14)}tr.nxt td{background:rgba(255,176,32,.10)}tr.sel td.n{color:#fff;font-weight:700;box-shadow:inset 3px 0 #fff}
+.lens{font-size:12px;color:var(--dim);white-space:nowrap}.warn{font-size:12px;color:var(--amber)}
+.x{min-height:32px;padding:0 8px;color:var(--dim)}
+.rowbtns{display:flex;gap:8px;margin:8px 0 16px}
+details{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+summary{cursor:pointer;color:var(--dim)}
+#pgmwrap{position:relative;background:#000;aspect-ratio:16/9;width:min(100%,calc((100vh - 400px) * 16 / 9));margin:0 auto}
+#pgm{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;left:0;right:0;padding:6px 10px;background:rgba(0,0,0,.55);font-size:15px;pointer-events:none;display:flex;gap:12px}
+#ovTop{top:0}#ovTop b{color:var(--red)}#ovWarn{top:34px;background:none;color:var(--amber);font-size:13px}
+#ovBot{bottom:0;justify-content:space-between;color:#ccc}#ovBot.soon{color:var(--amber)}
+#mk{position:absolute;inset:0;pointer-events:none;overflow:hidden}#mk span{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.7);white-space:nowrap}#mk span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:4px}#mk span.live{background:#ff3b30;color:#fff!important}
+#viewtabs{position:absolute;right:8px;top:40px;display:flex;gap:4px;pointer-events:auto}
+#viewtabs button{min-height:30px;padding:2px 8px;font-size:13px;background:rgba(30,30,30,.8)}
+#multi{width:100%;display:block;background:#000;cursor:pointer;border-top:1px solid var(--line)}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+#clock{font-variant-numeric:tabular-nums;font-size:18px;min-width:120px}
+/* 底部時間軸（CuePilot 式） */
+#dock{border-top:1px solid var(--line);background:var(--panel)}
+#dock .transport{border-top:0;padding:6px 10px}
+#bRec.on{background:var(--red);border-color:var(--red);color:#fff}
+#tlwrap{overflow-x:auto;overflow-y:hidden;margin:0 10px;background:#0d0f11;border:1px solid var(--line);border-radius:6px}
+#tlin{position:relative;height:116px;cursor:pointer}
+#ruler{position:absolute;left:0;top:0;height:20px}
+#vis{position:absolute;left:0;top:20px;height:56px;width:100%}
+#wave{position:absolute;left:0;top:78px;height:36px}
+.blk{position:absolute;top:2px;bottom:2px;border-radius:3px;overflow:hidden;white-space:nowrap;color:#000;font-size:12px;line-height:1.3;padding:3px 4px 0 11px;box-shadow:inset -1px 0 rgba(0,0,0,.6)}
+.blk .cn{display:inline-block;background:rgba(0,0,0,.45);color:#fff;font-weight:700;border-radius:3px;padding:0 4px;margin-right:4px}
+.blk .no{position:absolute;left:11px;bottom:2px;font-size:10px;opacity:.75}
+.blk .h{position:absolute;left:0;top:0;bottom:0;width:9px;cursor:ew-resize;background:rgba(0,0,0,.28)}
+.blk.sel{outline:2px solid #fff;outline-offset:-2px}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;left:0;z-index:2}
+#ovw{display:block;width:calc(100% - 20px);height:14px;margin:6px 10px;cursor:pointer;border-radius:3px}
+#cambar{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
+#cambar button{min-height:40px;flex:1;min-width:96px;color:#000;font-weight:600;border:2px solid transparent;white-space:nowrap}
+#cambar button b{background:rgba(0,0,0,.45);color:#fff;border-radius:3px;padding:0 5px;margin-right:5px}
+#cambar button small{font-weight:400;margin-left:4px;opacity:.8}
+#cambar button.live{border-color:#fff;box-shadow:0 0 0 2px var(--red)}#cambar button.next{border-color:var(--amber)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;font-size:17px;color:var(--dim);text-align:center;padding:20px}
+#load form{display:flex;flex-direction:column;gap:10px;align-items:center}#load input{width:min(300px,80vw);font-size:18px;text-align:center}#load .err{color:var(--amber);font-size:14px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:min(640px,94vw)}
+dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;background:#0d0f11;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+/* 攝影師模式（CueApp 式）：上＝全部鏡頭流水帳、中＝我的倒數、下＝我接下來的鏡頭 */
+#op{display:none;position:fixed;inset:0;background:#111;z-index:8;flex-direction:column}
+#op.show{display:flex}
+.ophd{display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:var(--panel);align-items:center}
+.ophd button{min-height:40px;color:#000;font-weight:700;border:2px solid transparent}.ophd button.me{border-color:#fff;box-shadow:0 0 0 2px #fff}
+.ophd #opExit{color:var(--ink);background:#262a30;margin-left:auto}
+#opAll{flex:1;overflow:hidden;padding:4px 8px}
+#opMine{flex:0 0 auto;max-height:36vh;overflow:hidden;padding:4px 8px;background:#0b0c0e}
+.oplab{font-size:13px;color:var(--dim);padding:4px 6px 0}
+.r{display:grid;grid-template-columns:2.4em 2.2em 4.2em 1fr;gap:10px;align-items:center;padding:6px;border-bottom:1px solid #222;font-size:clamp(15px,2.3vw,22px)}
+.r .c{color:#000;font-weight:700;text-align:center;border-radius:4px}
+.r .no{color:#888;text-align:right;font-variant-numeric:tabular-nums}.r .d{color:#aaa;font-variant-numeric:tabular-nums}
+.r .tx{color:#8a8f96;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r.mine .tx{color:#fff;font-weight:600}.r .tx i{font-style:normal;color:var(--amber);font-weight:400;margin-left:8px}
+.r.cur{background:rgba(255,59,48,.28)}.r.past{opacity:.4}.r .gap{color:var(--amber);font-variant-numeric:tabular-nums}
+#opBar{position:relative;height:clamp(70px,13vh,120px);background:#2a2d32;display:flex;align-items:center;gap:18px;padding:0 18px;overflow:hidden}
+#opFill{position:absolute;left:0;top:0;bottom:0;background:#4a4f57;width:0}
+#opBig{position:relative;font-size:clamp(42px,9vh,88px);font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px #000;min-width:2.6em}
+#opMsg{position:relative;font-size:clamp(18px,3vh,30px);text-shadow:0 1px 4px #000}
+#op.air #opBar{background:#6a0000}#op.air #opFill{background:var(--red)}#op.stby #opFill{background:#a86f00}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:8px;display:none;z-index:10}
+@media(max-width:1100px){body{height:auto}main{grid-template-columns:1fr}#right{order:-1}#left{border-right:0}#pgmwrap{width:100%}}
+</style>
+</head>
+<body>
+<div id="load">正在載入美河堂 3D 場景…</div>
+<header>
+  <h1>美河主堂 鏡頭預演</h1>
+  <select id="song" aria-label="曲庫"></select>
+  <button id="bNew">新的一首</button>
+  <button id="bOpen">開啟檔案</button>
+  <button id="bSave">存檔</button>
+  <button id="bUndo">復原</button>
+  <span class="grow"></span>
+  <button id="bAudio">載入音樂</button>
+  <button id="bOp">攝影師模式</button>
+  <input type="file" id="fAudio" accept="audio/*,video/*" hidden>
+  <input type="file" id="fOpen" accept=".json,.csv,.txt" hidden>
+</header>
+<main>
+  <section id="left">
+    <div class="meta">
+      <label>歌名 <input id="mTitle" style="width:180px"></label>
+      <label>時間 <select id="mUnit"><option value="sec">秒</option><option value="bar">小節.拍</option></select></label>
+      <label>BPM <input id="mBpm" type="number" min="20" max="300" step="1"></label>
+      <label>拍號 <input id="mBpb" type="number" min="1" max="12" step="1" style="width:56px">/4</label>
+      <label>長度(秒) <input id="mDur" type="number" min="5" step="1"></label>
+      <label>音樂起點(秒) <input id="mOff" type="number" min="0" step="0.1"></label>
+    </div>
+    <p class="note" id="mNote"></p>
+    <table>
+      <thead><tr><th></th><th>開始</th><th>機位</th><th>景別</th><th>拍誰</th><th>運鏡</th><th>備註</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="rowbtns"><button id="bAdd">＋ 在目前時間加一顆</button><button id="bSort">依時間排序</button></div>
+    <details><summary>台上站位（人形的位置）</summary>
+      <p class="note">左右：從觀眾席看，負數＝左。離舞台中心：正數＝往觀眾席，負數＝往舞台後方。</p>
+      <table><thead><tr><th>名字</th><th>左右(m)</th><th>離舞台中心(m)</th><th></th></tr></thead><tbody id="cast"></tbody></table>
+      <div class="rowbtns"><button id="bCast">＋ 加一個人</button></div>
+    </details>
+    <details><summary>機位資料（目前設定）</summary><div id="camInfo" class="note"></div></details>
+  </section>
+  <section id="right">
+    <div id="pgmwrap">
+      <canvas id="pgm"></canvas>
+      <div class="ov" id="ovTop"></div><div class="ov" id="ovWarn"></div>
+      <div id="viewtabs"><button data-v="pgm" class="on">PGM</button><button data-v="top">俯視圖</button><button data-v="free">自由視角</button></div>
+      <div id="mk"></div><div class="ov" id="ovBot"><span id="ovNext"></span><span id="ovTime"></span></div>
+    </div>
+    <canvas id="multi" height="90"></canvas>
+  </section>
+</main>
+<section id="dock">
+  <div class="transport">
+    <button id="bPlay">▶ 播放</button><button id="bBack">⏮ 開頭</button>
+    <span id="clock">0:00.0</span>
+    <button id="bRec">● 錄切點</button>
+    <span class="note">按數字鍵 1–7 或下面的機位鈕＝在目前時間切到那台。開「錄切點」再播放：播過的範圍會用你按的重寫。</span>
+    <span class="grow"></span>
+    <button id="zOut" aria-label="時間軸縮小">－</button><button id="zIn" aria-label="時間軸放大">＋</button>
+    <span class="note" id="audioName">還沒載入音樂（也可以不放音樂直接播）</span>
+  </div>
+  <div id="tlwrap"><div id="tlin"><canvas id="ruler"></canvas><div id="vis"></div><canvas id="wave"></canvas><div id="ph"></div></div></div>
+  <canvas id="ovw"></canvas>
+  <div id="cambar"></div>
+</section>
+<div id="op">
+  <div class="ophd" id="opPick"></div>
+  <div class="oplab">全部鏡頭</div><div id="opAll"></div>
+  <div id="opBar"><div id="opFill"></div><span id="opBig"></span><span id="opMsg"></span></div>
+  <div id="opMine"></div>
+</div>
+<dialog id="dlg"><p id="dlgMsg"></p><textarea id="dlgText"></textarea><div class="rowbtns"><button id="dlgOk">確定</button><button id="dlgCopy">複製</button><button id="dlgClose">關閉</button></div></dialog>
+<div id="toast"></div>
+<audio id="aud" preload="auto"></audio>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+{
+// ── 機位（Blender 座標：x 左右、y 前後（舞台中心 y=7）、z 高度）；來源：工作大腦 02 設備清單、2026-12-04 Danny 手繪＋修正 ──
+const CAMS = {
+  CAM1:{tag:'高台',p:[-5.4,-16.4,2.3],lens:[50,400],sw:36,mobile:false,color:'#ff5a5a',desc:'FX6＋Tamron 50-400｜高台＋軌道 200cm'},
+  CAM2:{tag:'定機',p:[4.4,-16.2,2.3],lens:[100,400],sw:36,mobile:false,color:'#ff9f40',desc:'FX6＋100-400 GM｜落地拔高，定機'},
+  CAM3:{tag:'滑輪',p:[6.8,-11.3,1.6],lens:[28,135],sw:36,mobile:true,color:'#ffd23f',desc:'FX6＋28-135 G｜滑輪腳架，左右移動'},
+  CAM4:{tag:'手持',p:[9.1,1.6,1.5],lens:[24,70],sw:36,mobile:true,color:'#5ad16a',desc:'FX6＋24-70 GM｜手持，樂手／觀眾'},
+  CAM5:{tag:'手持',p:[-10,1.4,1.5],lens:[70,200],sw:36,mobile:true,color:'#4fc3f7',desc:'FX6＋70-200 GM II｜手持，歌手側面'},
+  CAM6:{tag:'穩定器',p:[-7.2,-13,1.5],lens:[18,135],sw:23.5,mobile:true,color:'#b388ff',desc:'FX30＋18-135｜穩定器，前後移動（大活動）'},
+  FR7:{tag:'PTZ',p:[11.8,-28.8,6.0],lens:[16,35],sw:36,mobile:false,color:'#e0e0e0',desc:'FR7 PTZ＋16-35 GM｜彈射椅最高平台'}};
+const CAMN = Object.keys(CAMS);
+const SIZES = ['大全','全','中','近','特'], MOVES = ['固定','推','拉','左移','右移','前進','後退'];
+const SINGLE = {大全:[6,1.2],全:[2.4,0.95],中:[1.15,1.3],近:[0.7,1.45],特:[0.35,1.55]};
+const WIDE = {大全:26,全:14,中:7,近:4,特:2};
+const STAGE_Y = 7, STAGE_Z = 0.9, ASPECT = 16/9;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const V = (x,y,z) => new THREE.Vector3(x, z, -y);              // Blender → three
+const toast = m => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',2600); };
+
+// ── 資料 ──
+let library = [], song = null, hist = [];
+const blank = () => ({id:'s'+Date.now(), title:'新的一首', unit:'sec', bpm:0, beatsPerBar:4, duration:120, audioOffset:0, note:'',
+  cast:[{name:'主領',x:0,d:1.5}], shots:[{t:'0',cam:'FR7',size:'大全',who:'全台',move:'固定',note:''}]});
+const snap = () => { hist.push(JSON.stringify(song)); if (hist.length > 60) hist.shift(); };
+const saveDraft = () => { try { localStorage.setItem('meihe-draft', JSON.stringify(song)); } catch(e){} };
+
+function sec(s) {  // 開始欄 → 秒
+  const v = String(s).trim();
+  if (song.unit === 'bar' && song.bpm > 0) {
+    const [b, bt='1'] = v.split('.'); const beat = 60 / song.bpm;
+    return ((+b - 1) * song.beatsPerBar + (+bt - 1)) * beat;
+  }
+  if (v.includes(':')) { const [m, s2] = v.split(':'); return +m * 60 + +s2; }
+  return +v || 0;
+}
+const fmt = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
+const shotsT = () => song.shots.map((s,i) => ({...s, i, start: sec(s.t)})).sort((a,b) => a.start - b.start)
+  .map((s,k,arr) => ({...s, end: k+1 < arr.length ? arr[k+1].start : song.duration}));
+
+// ── 鏡頭幾何（同 previs.py）──
+function targetOf(who, size) {
+  if (who === '全台') return {t: new THREE.Vector3(0, 8.5, STAGE_Z + 2.4), w: size === '中' ? 10 : WIDE[size]};
+  const c = song.cast.find(p => p.name === who);
+  if (!c) {
+    const xs = song.cast.map(p => p.x), ys = song.cast.map(p => STAGE_Y - p.d), n = Math.max(1, song.cast.length);
+    return {t: new THREE.Vector3(xs.reduce((a,b)=>a+b,0)/n, ys.reduce((a,b)=>a+b,0)/n, STAGE_Z + 1.1), w: WIDE[size]};
+  }
+  const [h, z] = SINGLE[size];
+  return {t: new THREE.Vector3(c.x, STAGE_Y - c.d, STAGE_Z + z), w: h * 16 / 9};
+}
+function solve(s) {  // 回傳 {p0,p1,f0,f1,tgt,warn,dist}
+  const C = CAMS[s.cam]; if (!C) return null;
+  const {t: tgt, w} = targetOf(s.who, s.size);
+  let p = new THREE.Vector3(...C.p), [lo, hi] = C.lens, warn = '';
+  let dist = tgt.distanceTo(p), need = C.sw * dist / w;
+  if (C.mobile && (need > hi || need < lo)) {
+    const want = Math.max(3, Math.min((need > hi ? hi : lo) * w / C.sw, dist + 4));
+    const dz = tgt.z - p.z, hNew = Math.sqrt(Math.max(want*want - dz*dz, 0.01));
+    const dir = new THREE.Vector3(tgt.x - p.x, tgt.y - p.y, 0).normalize();
+    p = new THREE.Vector3(tgt.x - dir.x * hNew, tgt.y - dir.y * hNew, p.z);
+    dist = tgt.distanceTo(p); need = C.sw * dist / w; warn = `攝影師要移到離目標約 ${dist.toFixed(0)} m`;
+  }
+  if (need > hi * 1.02) warn += `${warn?'；':''}要 ${need.toFixed(0)}mm，超過 ${hi}mm 上限（會比寫的鬆）`;
+  if (need < lo * 0.98) warn += `${warn?'；':''}要 ${need.toFixed(0)}mm，低於 ${lo}mm 下限（會比寫的緊）`;
+  const f0 = Math.min(Math.max(need, lo), hi);
+  const side = new THREE.Vector3(1,0,0), fwd = new THREE.Vector3(tgt.x-p.x, tgt.y-p.y, 0).normalize();
+  const amt = s.cam === 'CAM1' ? 2 : 2.5;
+  let p1 = p.clone(), f1 = f0;
+  ({左移:()=>p1.addScaledVector(side,-amt), 右移:()=>p1.addScaledVector(side,amt), 前進:()=>p1.addScaledVector(fwd,4),
+    後退:()=>p1.addScaledVector(fwd,-4), 推:()=>{f1=Math.min(f0*1.6,hi)}, 拉:()=>{f1=Math.max(f0/1.6,lo)}}[s.move] || (()=>{}))();
+  return {p0:p, p1, f0, f1, tgt, warn, dist};
+}
+
+// ── 3D ──
+const pgm = $('#pgm'), multi = $('#multi');
+const R1 = new THREE.WebGLRenderer({canvas: pgm, antialias: true}), R2 = new THREE.WebGLRenderer({canvas: multi, antialias: false});
+for (const r of [R1, R2]) { r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = THREE.SRGBColorSpace; }
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0c0e);
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x30281e, 1.4));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.copy(V(0, -10, 14)); key.target.position.copy(V(0, 6, 1)); scene.add(key, key.target);
+const spot = new THREE.SpotLight(0xfff2dd, 900, 60, 0.6, 0.5); spot.position.copy(V(0, -4, 11)); spot.target.position.copy(V(0, 5, 1)); scene.add(spot, spot.target);
+const cam = new THREE.PerspectiveCamera(30, ASPECT, 0.1, 300);
+const camM = new THREE.PerspectiveCamera(30, ASPECT, 0.1, 300);
+const top = new THREE.OrthographicCamera(-42.7, 42.7, 24, -24, 0.1, 30); top.position.copy(V(0, -9, 9.5)); top.up.set(0,0,-1); top.lookAt(V(0, -9, 0));  // 放在天花板下面往下看 top.layers.enable(1);
+const free = new THREE.PerspectiveCamera(50, ASPECT, 0.1, 300); free.position.copy(V(-18, -30, 14)); free.layers.enable(1);
+const orbit = new OrbitControls(free, pgm); orbit.target.copy(V(0, 0, 1)); orbit.enabled = false; orbit.update();
+let view = 'pgm';
+
+function label(text, color = '#fff', scale = 1) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = 'bold 40px -apple-system,"PingFang TC",sans-serif'; x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 128, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false, transparent: true}));
+  s.scale.set(4 * scale / 2, scale / 2, 1); s.position.y = 1.4; s.renderOrder = 999; return s;
+}
+// 灰色人形
+const people = new THREE.Group(); scene.add(people);
+const bodyMat = new THREE.MeshStandardMaterial({color: 0x9aa0a6, roughness: 0.8});
+function buildCast() {
+  people.clear();
+  for (const p of song.cast) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.0, 4, 10), bodyMat); body.position.y = 0.72;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), bodyMat); head.position.y = 1.55;
+    const nm = label(p.name, '#dfe3e8', 0.8); nm.position.y = 2.0;
+    g.add(body, head, nm); g.position.copy(V(p.x, STAGE_Y - p.d, STAGE_Z)); people.add(g);
+  }
+}
+
+// ── 每一刻的鏡頭狀態 ──
+let ST = [];  // 已排序＋算好的鏡頭
+function recompute() { ST = shotsT().map(s => ({...s, g: solve(s)})); }
+function at(t) {
+  let k = -1; for (let i = 0; i < ST.length; i++) if (ST[i].start <= t + 1e-6) k = i;
+  return k;
+}
+function pose(s, t, c) {
+  const g = s.g, u = Math.min(1, Math.max(0, (t - s.start) / Math.max(0.01, s.end - s.start)));
+  const p = g.p0.clone().lerp(g.p1, u), f = g.f0 + (g.f1 - g.f0) * u, C = CAMS[s.cam];
+  c.position.copy(V(p.x, p.y, p.z)); c.up.set(0,1,0); c.lookAt(V(g.tgt.x, g.tgt.y, g.tgt.z));
+  const hf = 2 * Math.atan(C.sw / 2 / f); c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hf / 2) / ASPECT)); c.updateProjectionMatrix();
+  return {p, f};
+}
+
+// ── 時間 ──
+const aud = $('#aud'); let playing = false, t0w = 0, tNow = 0, hasAudio = false;
+function now() { return playing ? (hasAudio ? aud.currentTime - (+song.audioOffset || 0) : (performance.now() - t0w) / 1000) : tNow; }
+function seek(t) {
+  tNow = Math.max(0, Math.min(song.duration, t));
+  if (hasAudio) aud.currentTime = tNow + (+song.audioOffset || 0);
+  t0w = performance.now() - tNow * 1000;
+}
+function play(on) {
+  playing = on; $('#bPlay').textContent = on ? '⏸ 暫停' : '▶ 播放'; $('#bPlay').classList.toggle('on', on);
+  if (on) {
+    if (recArmed && !rec) {  // 錄切點：先把播放點之後的鏡頭收起來，停下來時再把沒錄到的放回去
+      snap(); rec = {t0: tNow, held: song.shots.filter(s => sec(s.t) > tNow + 1e-3)};
+      song.shots = song.shots.filter(s => !rec.held.includes(s)); render();
+    }
+    t0w = performance.now() - tNow * 1000; if (hasAudio) { aud.currentTime = tNow + (+song.audioOffset || 0); aud.play().catch(()=>toast('瀏覽器擋住播放，請再按一次')); }
+  } else {
+    tNow = now(); if (hasAudio) aud.pause();
+    if (rec) { song.shots.push(...rec.held.filter(s => sec(s.t) > tNow + 0.05)); rec = null; sortShots(); render(); toast('切點錄好了（不滿意按「復原」）'); }
+  }
+}
+let recArmed = false, rec = null;
+$('#bRec').onclick = () => { recArmed = !recArmed; $('#bRec').classList.toggle('on', recArmed); if (!recArmed && playing) play(false); };
+
+// ── 切到某台（數字鍵／機位鈕）──
+const DEF = {CAM1:'中', CAM2:'近', CAM3:'全', CAM4:'中', CAM5:'中', CAM6:'全', FR7:'大全'};
+function tStr(t) {
+  if (song.unit === 'bar' && song.bpm > 0) { const b = Math.round(t / (60 / song.bpm)); return `${Math.floor(b / song.beatsPerBar) + 1}.${b % song.beatsPerBar + 1}`; }
+  return String(Math.round(t * 10) / 10);
+}
+const sortShots = () => song.shots.sort((a, b) => sec(a.t) - sec(b.t));
+function cut(n) {
+  const name = CAMN[n]; if (!name || !song) return;
+  const t = now(); if (!rec) snap();
+  const same = song.shots.find(s => Math.abs(sec(s.t) - t) < 0.08);
+  const last = [...ST].reverse().find(s => s.cam === name);
+  const size = last?.size || DEF[name], who = last?.who || (/全/.test(size) ? '全台' : song.cast[0]?.name || '全台');
+  if (same) Object.assign(same, {cam: name, size, who});
+  else { const s = {t: tStr(t), cam: name, size, who, move: '固定', note: ''}; song.shots.push(s); selShot = s; }
+  sortShots(); render();
+}
+
+// ── 畫面 ──
+let lastK = -2, frame = 0, opCam = null;
+function loop() {
+  requestAnimationFrame(loop);
+  if (!song) return;
+  let t = now(); if (playing && t >= song.duration) { play(false); seek(song.duration); t = tNow; }
+  if (!playing) tNow = t;
+  const k = at(t), s = ST[k], nx = ST[k + 1];
+  // 主畫面
+  const w = pgm.clientWidth, h = pgm.clientHeight;
+  if (pgm.width !== Math.floor(w * R1.getPixelRatio()) || pgm.height !== Math.floor(h * R1.getPixelRatio())) R1.setSize(w, h, false);
+  if (view === 'pgm' && s?.g) { pose(s, t, cam); R1.render(scene, cam); }
+  else if (view === 'top') { R1.render(scene, top); drawMarks(t, top, s); }
+  else { orbit.update(); R1.render(scene, free); drawMarks(t, free, s); }
+  if (view === 'pgm' && $('#mk').childElementCount) $('#mk').innerHTML = '';
+  // 疊字
+  $('#ovTop').innerHTML = s ? `<b>鏡${k + 1}</b> ${esc(s.cam)}　${esc(s.size)}・${esc(s.who)}${s.move === '固定' ? '' : '・' + esc(s.move)}　${s.g ? Math.round(s.g.f0) + 'mm' : ''}` : '';
+  $('#ovWarn').textContent = s?.g?.warn ? '！' + s.g.warn : '';
+  $('#ovNext').textContent = nx ? `下一顆 ${nx.cam} ${nx.size}・${nx.who}　${(nx.start - t).toFixed(1)}` : '最後一顆';
+  $('#ovBot').classList.toggle('soon', !!nx && nx.start - t <= 3);
+  $('#ovTime').textContent = fmt(t); $('#clock').textContent = fmt(t) + ' / ' + fmt(song.duration);
+  const px = t * pps; $('#ph').style.left = px + 'px';
+  const wr = $('#tlwrap');
+  if (playing && (px < wr.scrollLeft + 20 || px > wr.scrollLeft + wr.clientWidth - 60)) wr.scrollLeft = px - wr.clientWidth * 0.25;
+  if (k !== lastK) { lastK = k; markRows(k); markCambar(k); }
+  if (opCam) opRender(t);
+  if (frame++ % 4 === 0) { drawMulti(t, k); drawOverview(t); }
+}
+function drawMarks(t, c, live) {
+  // 每台機目前（或下一顆）所在位置，投影到畫面上
+  const box = $('#mk'), W = pgm.clientWidth, H = pgm.clientHeight;
+  if (box.childElementCount !== CAMN.length) box.innerHTML = CAMN.map(n => `<span style="color:${CAMS[n].color}">${n}</span>`).join('');
+  CAMN.forEach((n, i) => {
+    const list = ST.filter(s => s.cam === n && s.g), cur = list.find(s => s.start <= t && t < s.end) || list.find(s => s.start > t) || list[list.length - 1];
+    const p = cur ? cur.g.p0.clone().lerp(cur.g.p1, Math.min(1, Math.max(0, (t - cur.start) / (cur.end - cur.start)))) : new THREE.Vector3(...CAMS[n].p);
+    const v = V(p.x, p.y, p.z).project(c), el = box.children[i];
+    el.style.display = v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 ? 'none' : '';
+    el.style.left = ((v.x + 1) / 2 * W) + 'px'; el.style.top = ((1 - v.y) / 2 * H) + 'px';
+    el.classList.toggle('live', live?.cam === n);
+  });
+}
+function drawMulti(t, k) {
+  const W = multi.clientWidth, n = CAMN.length, cw = W / n, ch = Math.round(cw / ASPECT);
+  if (multi.style.height !== (ch + 18) + 'px') multi.style.height = (ch + 18) + 'px';
+  if (multi.width !== Math.round(W * R2.getPixelRatio()) || multi.height !== Math.round((ch + 18) * R2.getPixelRatio())) R2.setSize(W, ch + 18, false); R2.setScissorTest(true);
+  R2.setClearColor(0x000000); R2.clear();
+  CAMN.forEach((name, i) => {
+    const list = ST.filter(s => s.cam === name && s.g);
+    const s = list.find(x => x.start <= t && t < x.end) || list.find(x => x.start > t);
+    const live = ST[k]?.cam === name, next = ST[k + 1]?.cam === name;
+    R2.setViewport(i * cw, 18, cw - 2, ch); R2.setScissor(i * cw, 18, cw - 2, ch);
+    if (s) { pose(s, Math.max(t, s.start), camM); R2.render(scene, camM); }
+    else { R2.setClearColor(0x111111); R2.clear(); R2.setClearColor(0x000000); }
+    R2.setViewport(i * cw, 0, cw - 2, 18); R2.setScissor(i * cw, 0, cw - 2, 18);
+    R2.setClearColor(live ? 0xff3b30 : next ? 0xffb020 : 0x2a2d32); R2.clear(); R2.setClearColor(0x000000);
+  });
+  R2.setScissorTest(false);
+  drawMultiLabels(cw);
+}
+const mlab = document.createElement('div'); mlab.style.cssText = 'display:grid;font-size:12px;color:#fff;margin-top:-18px;height:18px;position:relative;pointer-events:none';
+function drawMultiLabels(cw) {
+  if (!mlab.isConnected) multi.after(mlab);
+  mlab.style.gridTemplateColumns = `repeat(${CAMN.length},1fr)`;
+  if (!mlab.childElementCount) mlab.innerHTML = CAMN.map(n => `<span style="text-align:center;line-height:18px">${n}</span>`).join('');
+}
+multi.addEventListener('click', e => {  // 點多畫面：跳到那台的下一顆
+  const i = Math.floor(e.offsetX / (multi.clientWidth / CAMN.length)), n = CAMN[i], t = now();
+  const nx = ST.find(s => s.cam === n && s.start > t) || ST.find(s => s.cam === n);
+  if (nx) { seek(nx.start + 0.01); toast(`${n}：跳到鏡${ST.indexOf(nx) + 1}`); }
+});
+
+// ── 左邊表格 ──
+const opt = (arr, v) => arr.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+function render() {
+  recompute(); buildCast();
+  $('#mTitle').value = song.title; $('#mUnit').value = song.unit; $('#mBpm').value = song.bpm || '';
+  $('#mBpb').value = song.beatsPerBar; $('#mDur').value = song.duration; $('#mOff').value = song.audioOffset || 0;
+  $('#mNote').textContent = song.note || '';
+  const whoList = ['全台', '全體', ...song.cast.map(p => p.name)];
+  const solved = new Map(ST.map(s => [s.i, s])), num = new Map(ST.map((s, k) => [s.i, k + 1]));
+  $('#rows').innerHTML = song.shots.map((s, i) => {
+    const g = solved.get(i)?.g;
+    return `<tr data-i="${i}"${s === selShot ? ' class="sel"' : ''}><td class="n">${num.get(i)}</td><td class="t"><input data-k="t" value="${esc(s.t)}" inputmode="decimal"></td>
+    <td><select data-k="cam">${opt(CAMN, s.cam)}</select></td><td><select data-k="size">${opt(SIZES, s.size)}</select></td>
+    <td><select data-k="who">${opt(whoList, s.who)}</select></td><td><select data-k="move">${opt(MOVES, s.move)}</select></td>
+    <td><input data-k="note" value="${esc(s.note)}"><div class="lens">${g ? Math.round(g.f0) + 'mm' + (Math.round(g.f1) !== Math.round(g.f0) ? '→' + Math.round(g.f1) : '') + '・' + g.dist.toFixed(0) + 'm' : ''}</div>${g?.warn ? `<div class="warn">！${esc(g.warn)}</div>` : ''}</td>
+    <td><button class="x" data-del="${i}" aria-label="刪除第 ${i + 1} 顆">✕</button></td></tr>`; }).join('');
+  $('#cast').innerHTML = song.cast.map((p, i) => `<tr data-c="${i}"><td><input data-k="name" value="${esc(p.name)}"></td>
+    <td><input data-k="x" type="number" step="0.1" value="${p.x}"></td><td><input data-k="d" type="number" step="0.1" value="${p.d}"></td>
+    <td><button class="x" data-cdel="${i}" aria-label="刪除 ${esc(p.name)}">✕</button></td></tr>`).join('');
+  $('#camInfo').innerHTML = Object.entries(CAMS).map(([n, C]) => `<div><b style="color:${C.color}">${n}</b>　${esc(C.desc)}｜左右 ${C.p[0]} m、離舞台中心 ${(STAGE_Y - C.p[1]).toFixed(1)} m、離地 ${C.p[2]} m</div>`).join('');
+  drawTimeline(); lastK = -2; opK = -9; saveDraft();
+}
+function markRows(k) {
+  document.querySelectorAll('#rows tr').forEach(tr => tr.classList.remove('cur', 'nxt'));
+  const c = ST[k], n = ST[k + 1];
+  if (c) document.querySelector(`#rows tr[data-i="${c.i}"]`)?.classList.add('cur');
+  if (n) document.querySelector(`#rows tr[data-i="${n.i}"]`)?.classList.add('nxt');
+}
+// ── 時間軸：尺規＋鏡頭色塊＋波形＋總覽條 ──
+let pps = 10, zoom = 1, selShot = null, peaks = null, drag = null;
+const camNo = n => CAMN.indexOf(n) + 1;
+const shotDesc = s => `${s.size}・${s.who}${s.move === '固定' ? '' : '・' + s.move}`;
+function sizeCanvas(c, w, h) {
+  const r = w * devicePixelRatio > 16000 ? 1 : devicePixelRatio;
+  c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.width = w + 'px'; c.style.height = h + 'px';
+  const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); return x;
+}
+function drawTimeline() {
+  const wr = $('#tlwrap'), fit = Math.max(2, (wr.clientWidth - 2) / song.duration);
+  pps = Math.min(fit * zoom, 15000 / song.duration);
+  const W = Math.ceil(song.duration * pps); $('#tlin').style.width = W + 'px';
+  $('#vis').innerHTML = ST.map((s, k) => `<div class="blk${song.shots[s.i] === selShot ? ' sel' : ''}" data-i="${s.i}" style="left:${s.start * pps}px;width:${Math.max(2, (s.end - s.start) * pps)}px;background:${CAMS[s.cam]?.color || '#666'}" title="鏡${k + 1} ${esc(s.cam)} ${esc(shotDesc(s))} ${esc(s.note)}"><span class="h"></span><span class="cn">${camNo(s.cam)}</span>${esc(shotDesc(s))}${s.note ? '　' + esc(s.note) : ''}<span class="no">${k + 1}</span></div>`).join('');
+  // 尺規
+  const rx = sizeCanvas($('#ruler'), W, 20); rx.fillStyle = '#8a9099'; rx.strokeStyle = '#3a3f46'; rx.font = '11px -apple-system,sans-serif';
+  if (song.unit === 'bar' && song.bpm > 0) {
+    const beat = 60 / song.bpm, bar = beat * song.beatsPerBar, every = [1,2,4,8,16].find(m => m * bar * pps >= 36) || 32;
+    for (let b = 0; b * bar <= song.duration; b++) {
+      const x = b * bar * pps; rx.fillRect(x, b % every ? 14 : 6, 1, 20);
+      if (b % every === 0) rx.fillText(String(b + 1), x + 3, 12);
+      if (beat * pps >= 8) for (let j = 1; j < song.beatsPerBar; j++) rx.fillRect(x + j * beat * pps, 17, 1, 3);
+    }
+  } else {
+    const step = [1,2,5,10,15,30,60].find(m => m * pps >= 50) || 120;
+    for (let t = 0; t <= song.duration; t += step) { const x = t * pps; rx.fillRect(x, 6, 1, 14); rx.fillText(fmt(t).replace(/\.0$/, ''), x + 3, 12); }
+    if (pps >= 12) for (let t = 0; t <= song.duration; t++) rx.fillRect(t * pps, 17, 1, 3);
+  }
+  drawWave(W);
+}
+function drawWave(W) {
+  const x = sizeCanvas($('#wave'), W, 36); x.clearRect(0, 0, W, 36);
+  if (!peaks) { x.fillStyle = '#555'; x.font = '12px -apple-system,sans-serif'; x.fillText('載入音樂後這裡會出現波形', 8, 22); return; }
+  const off = +song.audioOffset || 0, {R, pk, max} = peaks; x.fillStyle = '#4fa3c7';
+  for (let px = 0; px < W; px++) {
+    const a = Math.floor((px / pps + off) * R), b = Math.max(a + 1, Math.floor(((px + 1) / pps + off) * R));
+    let m = 0; for (let i = a; i < b && i < pk.length; i++) if (pk[i] > m) m = pk[i];
+    const h = Math.max(1, m / max * 32); x.fillRect(px, 18 - h / 2, 1, h);
+  }
+}
+function drawOverview(t) {
+  const c = $('#ovw'), W = c.clientWidth; if (!W) return;
+  const x = c.getContext('2d'); if (c.width !== W) { c.width = W; c.height = 14; }
+  x.fillStyle = '#0d0f11'; x.fillRect(0, 0, W, 14);
+  for (const s of ST) { x.fillStyle = CAMS[s.cam]?.color || '#666'; x.fillRect(s.start / song.duration * W, 3, Math.max(1, (s.end - s.start) / song.duration * W - 1), 8); }
+  const wr = $('#tlwrap'), full = song.duration * pps;
+  if (full > wr.clientWidth + 4) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(wr.scrollLeft / full * W + 0.5, 0.5, wr.clientWidth / full * W - 1, 13); }
+  x.fillStyle = '#fff'; x.fillRect(t / song.duration * W - 1, 0, 2, 14);
+}
+$('#ovw').addEventListener('click', e => {
+  const t = e.offsetX / $('#ovw').clientWidth * song.duration; seek(t);
+  const wr = $('#tlwrap'); wr.scrollLeft = t * pps - wr.clientWidth / 2;
+});
+const xToT = cx => (cx - $('#tlin').getBoundingClientRect().left) / pps;
+$('#tlin').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.blk');
+  if (!b) { seek(xToT(e.clientX)); return; }
+  const i = +b.dataset.i, k = ST.findIndex(s => s.i === i); selShot = song.shots[i]; markSel();
+  if (e.target.classList.contains('h')) {
+    e.preventDefault(); snap();
+    drag = {shot: song.shots[i], lo: k > 0 ? ST[k - 1].start + 0.1 : 0, hi: ST[k].end - 0.1};
+  } else seek(ST[k].start + 0.001);
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  let t = Math.min(drag.hi, Math.max(drag.lo, xToT(e.clientX)));
+  if (song.unit === 'bar' && song.bpm > 0) { const bt = 60 / song.bpm; t = Math.round(t / bt) * bt; } else t = Math.round(t * 10) / 10;
+  drag.shot.t = tStr(t); recompute(); drawTimeline(); lastK = -2;
+});
+addEventListener('pointerup', () => { if (drag) { drag = null; sortShots(); render(); } });
+function markSel() {
+  document.querySelectorAll('.blk').forEach(b => b.classList.toggle('sel', song.shots[+b.dataset.i] === selShot));
+  document.querySelectorAll('#rows tr').forEach(tr => tr.classList.toggle('sel', song.shots[+tr.dataset.i] === selShot));
+  document.querySelector('#rows tr.sel')?.scrollIntoView({block: 'nearest'});
+}
+for (const [id, f] of [['#zIn', 1.6], ['#zOut', 1 / 1.6]]) $(id).onclick = () => {
+  const wr = $('#tlwrap'), tc = (wr.scrollLeft + wr.clientWidth / 2) / pps;
+  zoom = Math.max(1, Math.min(64, zoom * f)); drawTimeline(); wr.scrollLeft = tc * pps - wr.clientWidth / 2;
+};
+addEventListener('resize', () => song && drawTimeline());
+// 機位鈕（固定顏色，同時當 tally）
+function buildCambar() {
+  $('#cambar').innerHTML = CAMN.map((n, i) => `<button data-n="${i}" style="background:${CAMS[n].color}"><b>${i + 1}</b>${n}<small>${CAMS[n].tag}</small></button>`).join('');
+}
+$('#cambar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cut(+b.dataset.n); });
+function markCambar(k) {
+  document.querySelectorAll('#cambar button').forEach((b, i) => { b.classList.toggle('live', ST[k]?.cam === CAMN[i]); b.classList.toggle('next', ST[k + 1]?.cam === CAMN[i] && ST[k]?.cam !== CAMN[i]); });
+}
+$('#rows').addEventListener('change', e => {
+  const k = e.target.dataset.k, i = +e.target.closest('tr').dataset.i; if (!k) return;
+  snap(); song.shots[i][k] = e.target.value; render();
+});
+$('#rows').addEventListener('focusin', e => { const tr = e.target.closest('tr'); if (tr) { selShot = song.shots[+tr.dataset.i]; markSel(); } });
+$('#rows').addEventListener('click', e => { const d = e.target.dataset.del; if (d !== undefined) { snap(); song.shots.splice(+d, 1); render(); } });
+$('#cast').addEventListener('change', e => {
+  const k = e.target.dataset.k, i = +e.target.closest('tr').dataset.c; if (!k) return;
+  snap(); const old = song.cast[i].name; song.cast[i][k] = k === 'name' ? e.target.value : +e.target.value;
+  if (k === 'name') song.shots.forEach(s => { if (s.who === old) s.who = e.target.value; });
+  render();
+});
+$('#cast').addEventListener('click', e => { const d = e.target.dataset.cdel; if (d !== undefined) { snap(); song.cast.splice(+d, 1); render(); } });
+$('#bCast').onclick = () => { snap(); song.cast.push({name: '人' + (song.cast.length + 1), x: 0, d: 0}); render(); };
+$('#bAdd').onclick = () => {
+  snap(); const t = now(), prev = ST[at(t)];
+  const tv = song.unit === 'bar' && song.bpm > 0 ? (() => { const b = t / (60 / song.bpm); return `${Math.floor(b / song.beatsPerBar) + 1}.${Math.floor(b % song.beatsPerBar) + 1}`; })() : t.toFixed(1);
+  song.shots.push({t: tv, cam: prev?.cam === 'CAM1' ? 'CAM2' : 'CAM1', size: '中', who: song.cast[0]?.name || '全台', move: '固定', note: ''}); render();
+};
+$('#bSort').onclick = () => { snap(); song.shots.sort((a, b) => sec(a.t) - sec(b.t)); render(); };
+$('#bUndo').onclick = () => { if (!hist.length) return toast('沒有可以復原的'); song = JSON.parse(hist.pop()); render(); };
+for (const [id, k, num] of [['#mTitle','title'],['#mUnit','unit'],['#mBpm','bpm',1],['#mBpb','beatsPerBar',1],['#mDur','duration',1],['#mOff','audioOffset',1]])
+  $(id).addEventListener('change', e => { snap(); song[k] = num ? +e.target.value || 0 : e.target.value; if (k === 'duration' && song[k] < 5) song[k] = 5; render(); });
+$('#bPlay').onclick = () => play(!playing);
+$('#bBack').onclick = () => { seek(0); $('#tlwrap').scrollLeft = 0; };
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || $('#dlg').open) return;
+  if (e.code === 'Space') { e.preventDefault(); play(!playing); }
+  else if (/^[1-9]$/.test(e.key) && +e.key <= CAMN.length) { e.preventDefault(); cut(+e.key - 1); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selShot && song.shots.includes(selShot)) { e.preventDefault(); snap(); song.shots.splice(song.shots.indexOf(selShot), 1); selShot = null; render(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); seek(now() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 1)); }
+});
+document.querySelectorAll('#viewtabs button').forEach(b => b.onclick = () => {
+  view = b.dataset.v; orbit.enabled = view === 'free';
+  document.querySelectorAll('#viewtabs button').forEach(x => x.classList.toggle('on', x === b));
+});
+
+// ── 曲庫、開檔、存檔 ──
+function useSong(s) { play(false); song = JSON.parse(JSON.stringify(s)); hist = []; seek(0); render(); }
+function fillLib(sel) {
+  $('#song').innerHTML = library.map((s, i) => `<option value="${i}">${esc(s.title)}</option>`).join('') + (sel === 'draft' ? '<option value="draft" selected>（我的草稿）</option>' : '');
+}
+$('#song').onchange = e => { const v = e.target.value; if (v !== 'draft') useSong(library[+v]); };
+$('#bNew').onclick = () => { useSong(blank()); fillLib('draft'); };
+$('#bOpen').onclick = () => $('#fOpen').click();
+$('#fOpen').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const txt = await f.text(); e.target.value = '';
+  try { useSong(parseFile(txt, f.name)); fillLib('draft'); toast('已開啟 ' + f.name); } catch (err) { toast('讀不懂這個檔案：' + err.message); }
+};
+function parseFile(txt, name) {
+  if (/^\s*[{[]/.test(txt)) { const j = JSON.parse(txt); const s = Array.isArray(j) ? j[0] : j; if (!s.shots) throw Error('沒有鏡頭表'); return s; }
+  const lines = txt.trim().split(/\r?\n/).map(l => l.split(',')), hd = lines.shift().map(x => x.trim());
+  const col = n => hd.indexOf(n), s = blank(); s.title = name.replace(/\.\w+$/, '');
+  s.shots = lines.filter(l => l.length > 2).map(l => ({t: l[col('開始')], cam: l[col('機位')], size: l[col('景別')], who: l[col('拍誰')], move: l[col('運鏡')] || '固定', note: l[col('備註')] || ''}));
+  const names = [...new Set(s.shots.map(x => x.who).filter(w => !['全台', '全體'].includes(w)))];
+  if (names.length) s.cast = names.map((n, i) => ({name: n, x: (i - (names.length - 1) / 2) * 2, d: 1.5}));
+  s.duration = Math.ceil(Math.max(...s.shots.map(x => +x.t || 0)) + 10); return s;
+}
+let downloads = null; window.claude?.use?.('downloads').then(d => downloads = d).catch(() => {});
+$('#bSave').onclick = async () => {
+  const data = JSON.stringify(song, null, 1), filename = `鏡頭表_${song.title.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+  if (downloads) { try { await downloads.save({filename, data}); toast('已存檔：' + filename); return; } catch (e) {} }
+  if (window.self === window.top) {  // 一般網站：直接下載
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type: 'application/json'})); a.download = filename;
+    document.body.append(a); a.click(); a.remove(); toast('已存檔：' + filename); return;
+  }
+  dialog('這個環境不能直接下載。請按「複製」，把文字貼到 LINE 或記事本存起來，之後用「開啟檔案」或貼回來載入。', data);
+};
+function dialog(msg, text, onOk) {
+  $('#dlgMsg').textContent = msg; $('#dlgText').value = text || ''; $('#dlgOk').style.display = onOk ? '' : 'none';
+  $('#dlgOk').onclick = () => { onOk?.($('#dlgText').value); $('#dlg').close(); }; $('#dlg').showModal();
+}
+$('#dlgCopy').onclick = () => navigator.clipboard.writeText($('#dlgText').value).then(() => toast('已複製'), () => { $('#dlgText').select(); toast('請用 ⌘C／Ctrl+C 複製'); });
+$('#dlgClose').onclick = () => $('#dlg').close();
+document.addEventListener('paste', e => {  // 直接貼上鏡頭表文字
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const txt = e.clipboardData.getData('text'); if (!/shots|開始/.test(txt)) return;
+  try { useSong(parseFile(txt, '貼上的鏡頭表')); fillLib('draft'); toast('已載入貼上的鏡頭表'); } catch (err) { toast('貼上的內容讀不懂'); }
+});
+
+// ── 音樂 ──
+$('#bAudio').onclick = () => $('#fAudio').click();
+$('#fAudio').onchange = e => {
+  const f = e.target.files[0]; if (!f) return; play(false);
+  aud.src = URL.createObjectURL(f); hasAudio = true; $('#audioName').textContent = '音樂：' + f.name; seek(tNow);
+  peaks = null; drawTimeline(); loadPeaks(f);
+};
+async function loadPeaks(f) {  // 解碼成低取樣率單聲道，算每 1/50 秒的峰值畫波形
+  try {
+    const ab = await f.arrayBuffer();
+    let buf; try { buf = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(ab.slice(0)); } catch (e) { buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(ab); }
+    const R = 50, d = buf.getChannelData(0), step = buf.sampleRate / R, n = Math.floor(d.length / step), pk = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; const a = Math.floor(i * step), b = Math.floor((i + 1) * step); for (let j = a; j < b; j++) { const v = d[j] < 0 ? -d[j] : d[j]; if (v > m) m = v; } pk[i] = m; }
+    let max = 0.01; for (const v of pk) if (v > max) max = v;
+    peaks = {R, pk, max}; drawTimeline();
+  } catch (e) { toast('波形讀不出來（音樂照樣可以播）'); }
+}
+
+// ── 攝影師模式 ──
+let opK = -9;
+function opPick() {
+  $('#opPick').innerHTML = CAMN.map((n, i) => `<button data-c="${n}" class="${n === opCam ? 'me' : ''}" style="background:${CAMS[n].color}">${i + 1} ${n}</button>`).join('') + '<button id="opExit">離開攝影師模式</button>';
+}
+$('#opPick').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'opExit') { opCam = null; $('#op').classList.remove('show', 'air', 'stby'); document.fullscreenElement && document.exitFullscreen(); return; }
+  opCam = b.dataset.c; try { localStorage.setItem('meihe-opcam', opCam); } catch (e) {} opK = -9; opPick();
+});
+$('#bOp').onclick = () => {
+  let c = null; try { c = localStorage.getItem('meihe-opcam'); } catch (e) {}
+  opCam = CAMS[c] ? c : 'CAM1'; opK = -9; opPick(); $('#op').classList.add('show'); $('#op').requestFullscreen?.().catch(() => {});
+};
+const opRow = (s, k, extra = '') => `<div class="r${s.cam === opCam ? ' mine' : ''}${extra}"><span class="no">${k + 1}</span><span class="c" style="background:${CAMS[s.cam]?.color}">${camNo(s.cam)}</span>`;
+function opRender(t) {
+  const k = at(t), cur = ST[k], live = cur?.cam === opCam;
+  if (k !== opK) {  // 換鏡頭時才重排兩張清單
+    opK = k;
+    $('#opAll').innerHTML = ST.slice(Math.max(0, k - 2), k + 9).map(s => { const j = ST.indexOf(s);
+      return opRow(s, j, j === k ? ' cur' : j < k ? ' past' : '') + `<span class="d">${(s.end - s.start).toFixed(1)}s</span><span class="tx">${esc(shotDesc(s))}${s.note ? `<i>${esc(s.note)}</i>` : ''}</span></div>`; }).join('');
+    const mine = ST.filter(s => s.cam === opCam), up = mine.filter(s => s.start > t);
+    $('#opMine').innerHTML = `<div class="oplab">${opCam} 接下來（+秒數＝上一顆拍完到這顆之間，可以換位的時間）</div>` + (up.length ? up.slice(0, 5).map(s => {
+      const prev = mine[mine.indexOf(s) - 1], gap = prev ? s.start - prev.end : s.start;
+      return opRow(s, ST.indexOf(s)) + `<span class="gap">+${gap.toFixed(0)}s</span><span class="tx">${esc(shotDesc(s))}・${Math.round(s.g?.f0 || 0)}mm${s.note ? `<i>${esc(s.note)}</i>` : ''}</span></div>`; }).join('') : '<div class="oplab">這首沒有你的鏡頭了</div>');
+  }
+  const nx = ST.find(s => s.cam === opCam && s.start > t);
+  let fill = 0;
+  if (live) {
+    fill = (t - cur.start) / Math.max(0.01, cur.end - cur.start);
+    $('#opBig').textContent = (cur.end - t).toFixed(1); $('#opMsg').textContent = `● 上畫面中　${shotDesc(cur)}`;
+  } else if (nx) {
+    const mine = ST.filter(s => s.cam === opCam), prev = mine[mine.indexOf(nx) - 1], win = Math.min(10, nx.start - (prev ? prev.end : 0));
+    fill = 1 - (nx.start - t) / Math.max(0.01, win);
+    $('#opBig').textContent = (nx.start - t).toFixed(1); $('#opMsg').textContent = `下一顆　${shotDesc(nx)}`;
+  } else { $('#opBig').textContent = '—'; $('#opMsg').textContent = '這首沒有你的鏡頭了'; }
+  $('#opFill').style.width = Math.max(0, Math.min(1, fill)) * 100 + '%';
+  $('#op').classList.toggle('air', live); $('#op').classList.toggle('stby', !live && !!nx && nx.start - t <= 5);
+}
+
+// ── 載入 ──
+// ── 加密版（GitHub Pages）：3D 和曲庫用共用密碼加密，瀏覽器解開 ──
+const PW_ITER = 300000;  // 要跟 build_site.py 的 ITER 一樣
+async function decryptBuf(buf, pw) {
+  const u = new Uint8Array(buf), salt = u.slice(0, 16), iv = u.slice(16, 28);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: PW_ITER, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  return crypto.subtle.decrypt({name: 'AES-GCM', iv}, key, u.slice(28));
+}
+function askPw(err) {
+  return new Promise(res => {
+    $('#load').innerHTML = `<form><div>美河主堂 鏡頭預演</div><input type="password" id="pwIn" placeholder="請輸入密碼" autocomplete="current-password"><button>進入</button><div class="err">${err || ''}</div></form>`;
+    $('#pwIn').focus();
+    $('#load form').onsubmit = e => { e.preventDefault(); const v = $('#pwIn').value.trim(); if (v) { $('#load').textContent = '解鎖中…'; res(v); } };
+  });
+}
+async function fetchProgress(url, onP) {
+  const r = await fetch(url); if (!r.ok) throw Error(r.status);
+  const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onP(got, total); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer;
+}
+let PW = null;
+async function boot() {
+  let encLib = null; try { const r = await fetch('library.enc'); if (r.ok) encLib = await r.arrayBuffer(); } catch (e) {}
+  if (encLib) {
+    try { PW = localStorage.getItem('meihe-pw'); } catch (e) {}
+    let err = '';
+    for (;;) {
+      if (!PW) PW = await askPw(err);
+      try { library = JSON.parse(new TextDecoder().decode(await decryptBuf(encLib, PW))); try { localStorage.setItem('meihe-pw', PW); } catch (e) {} break; }
+      catch (e) { PW = null; err = '密碼不對，請再試一次'; try { localStorage.removeItem('meihe-pw'); } catch (e2) {} }
+    }
+    $('#load').textContent = '正在載入美河堂 3D 場景…';
+  } else {
+    try { library = await (await fetch('library.json')).json(); } catch (e) { library = []; }
+  }
+  let draft = null; try { draft = JSON.parse(localStorage.getItem('meihe-draft')); } catch (e) {}
+  buildCambar(); fillLib(draft ? 'draft' : 0); song = draft || library[0] || blank(); render();
+  const loader = new GLTFLoader(), msg = $('#load');
+  // 3D 檔：一般網站跟網頁放同一個資料夾（meihe.glb）；放在 Claude 上時改用 Claude 資產
+  const GLBS = ['meihe.glb', '/_blob/e69a86334de648b7f0f60874534467dc'];
+  const onGlb = g => { g.scene.traverse(o => { if (o.isMesh && o.material) o.material.side = THREE.FrontSide; }); scene.add(g.scene); msg.remove(); };
+  const prog = (a, b) => { if (b) msg.textContent = `正在載入美河堂 3D 場景… ${(a / 1048576).toFixed(1)} / ${(b / 1048576).toFixed(1)} MB`; };
+  const fail = () => { msg.textContent = '3D 場景載入失敗，請重新整理'; };
+  const tryLoad = i => loader.load(GLBS[i], onGlb, p => prog(p.loaded, p.total), () => { if (i + 1 < GLBS.length) tryLoad(i + 1); else fail(); });
+  if (PW) fetchProgress('meihe.enc', prog).then(b => decryptBuf(b, PW)).then(b => loader.parse(b, '', onGlb, fail)).catch(fail);
+  else tryLoad(0);
+  loop();
+}
+boot();
+}
+</script>
+</body>
+</html>
