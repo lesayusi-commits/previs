@@ -105,6 +105,18 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
 #op.air #opBar{background:#6a0000}#op.air #opFill{background:var(--red)}#op.stby #opFill{background:#a86f00}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:8px;display:none;z-index:10}
 @media(max-width:1100px){body{height:auto}main{grid-template-columns:1fr}#ref{border-right:0}#pgmwrap,#refwrap{width:100%}#left{position:fixed;top:0;z-index:8}}
+/* 導播機面板（本機版才有）：網頁 → Companion HTTP → ATEM ME2 */
+#sw{position:fixed;top:52px;right:12px;width:380px;max-height:calc(100vh - 70px);overflow:auto;background:#17191d;border:1px solid #444;border-radius:10px;padding:12px;z-index:9;display:none;box-shadow:0 8px 30px #000a;font-size:13px}
+#sw.open{display:block}#sw h3{margin:0 0 8px;font-size:15px}#sw label{display:block;margin:6px 0 2px;color:var(--dim)}
+#sw input{background:#0e0f12;color:#eee;border:1px solid #444;border-radius:5px;padding:4px 6px;width:100%;box-sizing:border-box}
+#sw table{width:100%;border-collapse:collapse;margin-top:8px}#sw td{padding:3px 2px}#sw td input{width:56px}
+#swModes{display:flex;gap:6px}#swModes button{flex:1;padding:8px 0;font-weight:700}
+#swModes button.on[data-m=sim]{background:#a86f00;border-color:#a86f00;color:#fff}#swModes button.on[data-m=live]{background:var(--red);border-color:var(--red);color:#fff}#swModes button.on[data-m=off]{background:#555;color:#fff}
+#swNow{margin:10px 0;padding:10px;border-radius:8px;background:#0e0f12;font-size:22px;font-weight:800;text-align:center}
+#swNow.sim{outline:2px solid #a86f00}#swNow.live{outline:2px solid var(--red)}
+#swStop{width:100%;padding:12px;font-size:16px;font-weight:800;background:#7a0000;border-color:#b00;color:#fff;margin-top:8px}
+#swLog{margin-top:8px;font:12px ui-monospace,Menlo,monospace;color:#bbb;white-space:pre;max-height:150px;overflow:auto;background:#0e0f12;padding:6px;border-radius:6px}
+#bSw.live{background:var(--red);color:#fff}#bSw.sim{background:#a86f00;color:#fff}
 </style>
 </head>
 <body>
@@ -119,11 +131,23 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
   <button id="bRedo" title="⇧⌘Z">↷ 重做</button>
   <button id="bDrawer">☰ 鏡頭表</button>
   <span class="grow"></span>
+  <button id="bSw" hidden>導播機 ME2</button>
   <button id="bAudio">換音樂／影片</button>
   <button id="bOp">攝影師模式</button>
   <input type="file" id="fAudio" accept="audio/*,video/*" hidden>
   <input type="file" id="fOpen" accept=".json,.csv,.txt" hidden>
 </header>
+<div id="sw">
+  <h3>導播機 ME2 自動切（測試）</h3>
+  <div id="swModes"><button data-m="off">關</button><button data-m="sim">模擬</button><button data-m="live">自動切 ME2</button></div>
+  <div id="swNow">—</div>
+  <div style="color:var(--dim)">模擬＝只顯示、不送指令。自動切＝播放時照鏡頭表觸發 Companion，Companion 再切 ATEM 的 ME2。ME1 不會動。每次重新整理都會回到「關」。</div>
+  <label>Companion 位址</label><input id="swBase">
+  <div style="display:flex;gap:8px"><div style="flex:1"><label>Companion 按鈕頁</label><input id="swPage" type="number" min="1"></div><div style="flex:1"><label>提早送出（毫秒）</label><input id="swLead" type="number" step="10"></div></div>
+  <table><tr style="color:var(--dim)"><td>機位</td><td>ATEM 第幾路</td><td>Companion 按鈕</td><td></td></tr><tbody id="swRows"></tbody></table>
+  <button id="swStop">■ 停止（Esc）</button>
+  <div id="swLog"></div>
+</div>
 <main>
   <section id="ref">
     <div id="refwrap"><video id="aud" preload="auto" playsinline></video><div id="refnone">正在載入…</div></div>
@@ -187,7 +211,7 @@ dialog textarea{width:100%;height:240px;font:13px/1.4 ui-monospace,monospace;bac
 <dialog id="dlg"><p id="dlgMsg"></p><textarea id="dlgText"></textarea><div class="rowbtns"><button id="dlgOk">確定</button><button id="dlgCopy">複製</button><button id="dlgClose">關閉</button></div></dialog>
 <div id="toast"></div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -414,6 +438,7 @@ function loop() {
   if (playing && (px < wr.scrollLeft + 20 || px > wr.scrollLeft + wr.clientWidth - 60)) wr.scrollLeft = px - wr.clientWidth * 0.25;
   if (k !== lastK) { lastK = k; markRows(k); markCambar(k); $('#refInfo').textContent = s ? `目前 鏡${k + 1} ${s.cam} ${shotDesc(s)}${s.note ? '　' + s.note : ''}` : ''; }
   if (opCam) opRender(t);
+  swTick(t);
   if (frame++ % 4 === 0) { drawMulti(t, k); drawOverview(t); }
 }
 function drawMarks(t, c, live) {
@@ -614,7 +639,7 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') { drawer(false); return; }
+  if (e.key === 'Escape') { drawer(false); if (SW && SW.mode !== 'off') swMode('off'); return; }
   if (e.code === 'Space') { e.preventDefault(); play(!playing); }
   else if (/^[1-9]$/.test(e.key) && +e.key <= CAMN.length) { e.preventDefault(); cut(+e.key - 1); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selShot && song.shots.includes(selShot)) { e.preventDefault(); snap(); song.shots.splice(song.shots.indexOf(selShot), 1); selShot = null; render(); }
@@ -737,6 +762,53 @@ async function loadPeaks(f) {  // 解碼成低取樣率單聲道，算每 1/50 �
   } catch (e) { toast('波形讀不出來（音樂照樣可以播）'); }
 }
 
+// ── 導播機 ME2（本機版才顯示）：網頁 → Companion HTTP API → ATEM ──
+// Companion 按鈕：第 SW.page 頁、第 1 列、第 1–7 格＝CAM1–FR7，每顆的動作設成「ATEM：ME2 Program 切到第幾路」
+var SW = null;
+function swSave() { const {mode, sent, ...keep} = SW; localStorage.setItem('meihe-sw', JSON.stringify(keep)); }
+function swInit() {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname) || /[?&]sw=1/.test(location.search);
+  if (!local) return;
+  SW = Object.assign({base: 'http://127.0.0.1:8000', page: 99, lead: 80, inputs: {}}, JSON.parse(localStorage.getItem('meihe-sw') || '{}'), {mode: 'off', sent: -1});
+  $('#bSw').hidden = false; $('#bSw').onclick = () => $('#sw').classList.toggle('open');
+  $('#swBase').value = SW.base; $('#swPage').value = SW.page; $('#swLead').value = SW.lead;
+  $('#swBase').onchange = e => { SW.base = e.target.value.trim().replace(/\/$/, ''); swSave(); };
+  $('#swPage').onchange = e => { SW.page = +e.target.value || 99; swSave(); swRows(); };
+  $('#swLead').onchange = e => { SW.lead = +e.target.value || 0; swSave(); };
+  $('#swModes').onclick = e => { const m = e.target.dataset.m; if (m) swMode(m); };
+  $('#swStop').onclick = () => swMode('off');
+  swRows(); swMode('off');
+}
+function swRows() {
+  $('#swRows').innerHTML = CAMN.map((n, i) => `<tr><td><b style="color:${CAMS[n].color}">${n}</b></td><td><input data-in="${n}" value="${esc(SW.inputs[n] || '')}" placeholder="?"></td><td style="color:var(--dim)">第 ${SW.page} 頁・1 列・第 ${i + 1} 格</td><td><button data-t="${n}">測試</button></td></tr>`).join('');
+  $('#swRows').onchange = e => { const n = e.target.dataset.in; if (n) { SW.inputs[n] = e.target.value.trim(); swSave(); } };
+  $('#swRows').onclick = e => { const n = e.target.dataset.t; if (n) swFire(n, now(), -1, true); };
+}
+function swMode(m) {
+  if (!SW) return; if (m === 'live' && SW.mode !== 'live' && !confirm('確定要開始自動切 ME2？\n請先確認 ME2 沒有接到直播／錄影／LED 等正在用的輸出。')) return;
+  SW.mode = m; SW.sent = -1;
+  [...$('#swModes').children].forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#bSw').classList.toggle('live', m === 'live'); $('#bSw').classList.toggle('sim', m === 'sim');
+  $('#bSw').textContent = m === 'live' ? '● 自動切 ME2' : m === 'sim' ? '導播機：模擬' : '導播機 ME2';
+  $('#swNow').className = m === 'off' ? '' : m; if (m === 'off') $('#swNow').textContent = '—';
+  swLog(`模式：${{off: '關', sim: '模擬', live: '自動切 ME2'}[m]}`);
+}
+function swLog(msg) { const el = $('#swLog'); el.textContent = `${new Date().toLocaleTimeString('zh-TW', {hour12: false})}  ${msg}\n` + el.textContent.split('\n').slice(0, 40).join('\n'); }
+function swFire(cam, t, k, manual = false) {
+  const i = CAMN.indexOf(cam), inp = SW.inputs[cam] ? `（第 ${SW.inputs[cam]} 路）` : '';
+  $('#swNow').textContent = `ME2 → ${cam}${inp}`;
+  const tag = `${fmt(Math.max(0, t))}  ${k >= 0 ? '鏡' + (k + 1) + ' ' : ''}${cam}${inp}`;
+  if (!manual && SW.mode === 'sim') return swLog(tag + '  （模擬，沒送）');
+  const url = `${SW.base}/api/location/${SW.page}/0/${i}/press`;
+  fetch(url, {method: 'POST', mode: 'no-cors'}).then(() => swLog(tag + (manual ? '  測試已送' : '  已送'))).catch(() => swLog(tag + '  ✕ 送不出去：Companion 沒開或位址不對'));
+}
+function swTick(t) {
+  if (!SW || SW.mode === 'off') return;
+  if (!playing) { SW.sent = -1; return; }
+  const kk = at(t + SW.lead / 1000); if (kk < 0 || kk === SW.sent || !ST[kk]) return;
+  SW.sent = kk; swFire(ST[kk].cam, ST[kk].start, kk);
+}
+
 // ── 攝影師模式 ──
 let opK = -9;
 function opPick() {
@@ -817,7 +889,7 @@ async function boot() {
   LIBVER = String(JSON.stringify(library).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7));
   let draft = null; try { draft = JSON.parse(localStorage.getItem('meihe-draft')); } catch (e) {}
   try { if (draft && localStorage.getItem('meihe-draft-ver') !== LIBVER && library.some(x => x.id === draft.id)) { draft = null; setTimeout(() => toast('曲庫更新了，已載入最新版本'), 800); } } catch (e) {}
-  buildCambar(); fillLib(draft ? 'draft' : 0); song = draft || library[0] || blank(); render(); loadMedia();
+  buildCambar(); fillLib(draft ? 'draft' : 0); song = draft || library[0] || blank(); render(); loadMedia(); swInit();
   const loader = new GLTFLoader(), msg = $('#load');
   // 3D 檔：一般網站跟網頁放同一個資料夾（meihe.glb）；放在 Claude 上時改用 Claude 資產
   const GLBS = ['meihe.glb', '/_blob/e69a86334de648b7f0f60874534467dc'];
